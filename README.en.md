@@ -55,7 +55,7 @@ No git? Use **Code → Download ZIP**, unzip, rename the folder to `skill-dispat
 ### 2. Add one line to your agent's global instructions (don't skip)
 
 ```text
-When starting a task and unsure which installed skill applies, check the skill index with skill-dispatcher first; if a skill fits, read its SKILL.md before starting.
+At the start of each task, read skill-dispatcher's SKILL.md and follow its routine: search the skill index, open the top of likely skills, say which skills you will use before starting, and log the result in its SKILLS-NOTES.md.
 ```
 
 | Tool | Where |

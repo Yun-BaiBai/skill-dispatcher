@@ -61,7 +61,7 @@ git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.clau
 把下面这行加进 AI 的全局说明，没有这个文件就新建一个：
 
 ```text
-接到任务时，如果不确定该用哪个已装的技能，先用 skill-dispatcher 查技能索引；找到合适的技能就先读它的 SKILL.md 再动手。
+接到任务时，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引、打开候选技能看开头；动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。
 ```
 
 | 工具 | 加到哪里 |
