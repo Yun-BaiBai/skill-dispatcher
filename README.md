@@ -1,101 +1,187 @@
-# Skill Dispatcher（技能分发员）
+<div align="center">
 
-> 你装了很多技能，干活时却想不起用哪个，这个 skill 就是解决这个问题的。
-> 它先把你库里所有技能都读一遍，弄清每个到底会什么，写成一张索引；
-> 以后每个任务来了，先查索引再动手，该调的技能一个不漏。
-> 召回优先：宁可多调一个可能有用的，也不漏掉一个好用的。
+# Skill Dispatcher 技能分发员
 
-## 解决什么问题
+**你装过的技能，让 AI 都用上。**
 
-- 技能越装越多，真正用到的没几个，大量技能闲置。
-- 用量统计只能告诉你过去用过什么，告诉不了你“没用过的好东西”。
-- 现有的找技能工具要么是向外找新技能（find-skills），要么是为了省 token
-  尽量少装（agent-token-saver-skill-router），没有一个是“把已装的好技能
-  都调出来”这个方向的。
+给所有已装技能建一张索引。每个任务，AI 先查索引、挑出对口的技能、说清打算怎么用，再动手。
 
-## 安装（3 步）
+[介绍页和在线演示](https://yun-baibai.github.io/skill-dispatcher/) · [技能地图示例](https://yun-baibai.github.io/skill-dispatcher/demo.html) · [实战案例](docs/case-study.md) · [English](README.en.md)
 
-### 1. 把文件夹拷进全局 skills 目录
+[![test](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml/badge.svg)](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml)
+![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-2c3c86)
+![零依赖](https://img.shields.io/badge/依赖-零-2c3c86)
+[![MIT](https://img.shields.io/badge/license-MIT-e3b65a)](LICENSE)
 
-按你用的工具选一个（下面是常见位置，拷到其中一个就行）：
+<img src="docs/images/landing-hero.png" alt="首屏演示：在一面技能名墙里挑出对口的技能" width="900">
 
-| 工具 | 全局 skills 目录 |
-| --- | --- |
-| Claude Code | `~/.claude/skills/skill-dispatcher/` |
-| Codex / 通用 Agents | `~/.agents/skills/skill-dispatcher/` |
-| Codex（另一位置） | `~/.codex/skills/skill-dispatcher/` |
-| Antigravity | `~/.gemini/config/skills/skill-dispatcher/` |
-| Cursor | `~/.cursor/skills/skill-dispatcher/` |
-| Trae / OpenClaw / 豆包工作 | `~/.trae/skills/`、`~/.openclaw/skills/`、`~/.doubao/skills/` 下同名文件夹 |
+</div>
 
-拷完确认里面有 `SKILL.md`、`README.md`、`scripts/index_skills.py`。
+## 它解决什么问题
 
-### 2. 加一行路由规矩（最关键的一步）
+技能装到几十上百个以后，大部分都在文件夹里吃灰。大多数 AI 工具只有在你的话碰巧撞上某个技能的说明时，才会想起它。
 
-在你的 agent 配置里加一行（`AGENTS.md` 或系统提示词）：
+分发员不帮你装新技能，它让**已经装好的**技能被用起来：
 
-```text
-接到任务先让 skill-dispatcher 按索引检索，命中就读对应 SKILL.md 再动手。
+- **任务来了先查索引**：你说"帮我做个季度汇报 PPT"，AI 先去索引里搜，告诉你"这次用 pptx 技能，直接出可编辑的 .pptx 文件"，然后才开始做。
+- **看开头，不瞎猜**：候选技能只读开头几十行，对不上的当场放下，比如空壳技能、对不上的模板、缺依赖的。选中的才读全文，不白费 token。
+- **复杂任务按阶段分工**："剪条短视频发抖音"会拆成剪辑和发布前检查两段，每段一个技能。哪段没有合适的、需要你先准备什么，动手前说清楚。
+- **一张看得见的技能地图**：建索引时顺便生成 `SKILLS-MAP.html`，双击就能在浏览器里搜你装的所有技能。
+- **顺手体检**：同名的技能、断掉的链接、缺 `SKILL.md` 的文件夹，建索引时一并告诉你。
+
+支持 **Claude Code**、**Codex**、**Gemini CLI**、**Cursor**，以及任何能读 `SKILL.md` 的 AI 工具。只需要 Python 3，零依赖。
+
+## 三步装好
+
+### 1. 把文件夹放进技能目录
+
+| 工具 | macOS / Linux | Windows |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills/` | `%USERPROFILE%\.claude\skills\` |
+| Codex / 通用 | `~/.agents/skills/` | `%USERPROFILE%\.agents\skills\` |
+| Gemini CLI | `~/.gemini/skills/` | `%USERPROFILE%\.gemini\skills\` |
+| Cursor | `~/.cursor/skills/` | `%USERPROFILE%\.cursor\skills\` |
+
+以 Claude Code 为例：
+
+```bash
+# macOS / Linux
+git clone https://github.com/Yun-BaiBai/skill-dispatcher ~/.claude/skills/skill-dispatcher
 ```
 
-**这行不加，skill 装了也白装。** 没有任何 skill 能强迫自己被运行，
-agent 只会在两种情况下想起分发员：一是配置里写了这行规矩，二是任务描述
-撞上了它的 description。路由规矩是唯一可靠的触发方式。
+```powershell
+# Windows（PowerShell）
+git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.claude\skills\skill-dispatcher"
+```
 
-### 3. 首次重建索引
+没装 git？点页面上绿色的 **Code → Download ZIP**，解压后把文件夹改名为 `skill-dispatcher`，放进上表的目录里。
 
-在对话里对你的 agent 说一句话：
+### 2. 加一行规矩（别跳过）
+
+把下面这行加进 AI 的全局说明，没有这个文件就新建一个：
+
+```text
+接到任务时，如果不确定该用哪个已装的技能，先用 skill-dispatcher 查技能索引；找到合适的技能就先读它的 SKILL.md 再动手。
+```
+
+| 工具 | 加到哪里 |
+| --- | --- |
+| Claude Code | `~/.claude/CLAUDE.md` |
+| Codex | `~/.codex/AGENTS.md` |
+| Gemini CLI | `~/.gemini/GEMINI.md` |
+| Cursor | 设置 → Rules → User Rules |
+
+> 为什么必须加？没有哪个技能能强迫自己被运行。不加这行，AI 只有在你的话碰巧撞上分发员的说明时才会想起它。
+
+### 3. 对 AI 说一句话
 
 ```text
 重建技能索引
 ```
 
-agent 会扫描你的技能库、通读每个 SKILL.md、打标签，生成
-`SKILLS-INDEX.md`。第一次要花一点时间（几十个技能大约十几分钟），
-以后只重建变化的部分。
+几秒钟后，AI 会告诉你一共装了多少技能、哪些没装好，并生成技能地图。打开分发员的文件夹，双击 `SKILLS-MAP.html` 就能看到：
+
+<img src="docs/images/skills-map.png" alt="技能地图：按想做的事搜索自己装的技能" width="900">
+
+以后正常干活就行。装了新技能或删了旧的，再说一次"重建技能索引"。
+
+## 实战案例
+
+**[让分发员给自己挑设计技能，重做这个项目的网页](docs/case-study.md)**
+
+这个项目的网页第一版被评价为"太难看了"。于是我们让分发员干它的本职工作：
+
+1. 在 138 个已装技能里，按"设计、前端、审美"等词搜出 7 个候选。
+2. 每个只读开头，选定 `impeccable` 和 `ui-ux-pro-max`，并说明为什么放下另外几个。
+3. `impeccable` 一句话点破第一版的问题：米色纸底 + 衬线标题 + 赭红色，正是 AI 最常见的默认审美。
+4. 按它的方法重做，交给独立评审，修完 8 处问题，再把每个技能的效果记进笔记。
+
+案例里还附了在 1613 个技能上的分发测试：做 PPT、剪短视频、写小红书三个任务分别挑了什么、为什么。
 
 ## 日常怎么用
 
-- **不用你管**：有了路由规矩，每个任务 agent 会先查索引再动手，
-  汇报时会说用了哪几个技能、为什么选它们。
-- **想查自己装了什么**：问一句“我的技能库里都有什么”或“这个任务该用哪个技能”，
-  agent 直接查索引回答。
-- **装了新技能 / 删了旧技能**：说一句“重建技能索引”，不然分发按的是旧名单。
+| 你想 | 对 AI 说 |
+| --- | --- |
+| 正常干活 | 直接说任务，AI 会先查索引 |
+| 看看装了什么 | "我装了哪些技能" / "做 XX 该用哪个技能" |
+| 装了新技能 | "重建技能索引" |
+| 加一个自己的技能文件夹 | "把 D:\我的技能 也加进技能索引" |
 
-## 索引脚本（可选，但推荐）
+## 手动运行脚本（可选）
 
-`scripts/index_skills.py` 是纯 Python 3 标准库写的机械扫描工具，
-零依赖，只读不写。它走一遍你指定的技能目录，找出所有 SKILL.md
-（多技能仓库里的子技能也分别算），输出一份 JSON 清单。
-agent 用这份清单枚举，不用把文件列表全塞进上下文。
+Windows 上把 `python3` 换成 `python` 或 `py`。
 
 ```bash
-python3 scripts/index_skills.py ~/.agents/skills ~/.claude/skills
-python3 scripts/index_skills.py D:/AgentHub/skill-src   # Windows 示例
+cd ~/.claude/skills/skill-dispatcher
+python3 scripts/index_skills.py --list-default-roots          # 看会扫哪些目录
+python3 scripts/index_skills.py --write-index                 # 生成或重建索引和技能地图
+python3 scripts/index_skills.py --check                       # 索引过期了吗（过期时退出码为 1）
+python3 scripts/index_skills.py --write-index D:/my-skills    # 加一个自定义目录，以后重建自动带上
+python3 scripts/index_skills.py D:/my-skills                  # 只扫某个目录，输出 JSON
 ```
 
-没有 Python 3 也能用这个 skill，只是扫描那步得 agent 手动做，会慢一些。
+脚本只读你的技能，不改任何技能文件。它唯一会写的是本文件夹里的 `SKILLS-INDEX.md`、`SKILLS-MAP.html` 和 `.skills-inventory.json`，而且只在加了 `--write-index` 时才写。
 
-## 诚实限制
+它能处理的情况：
+- 一个仓库里有几十个子技能，就逐个算上；同一个技能的多份相同拷贝会合并成一个。
+- 同一套技能通过链接或 Windows 目录联接（junction）挂到好几个工具里，只算一次，也不会陷进死循环。
+- 带 BOM 的 UTF-8、CRLF 换行、隐藏目录都能正确读取。
+- 没写 description 的技能，自动取正文第一段作为说明；作者写的中文名、标签、触发词收进关键词。
+- 1600 多个技能、57 个仓库，几秒钟扫完。
 
-- 分发员**不能保证**每次都找对技能：匹配靠触发词加判断，触发词没覆盖到的任务可能漏掉。漏掉时 agent 会直接做，并告诉你这次没用技能。
-- 索引是快照，不是实时的：装了新技能不重建索引，分发员就不知道它存在。
-- 它不替你判断技能质量：一个技能写得好不好、有没有 bug，得你自己用过才知道；
-  分发员只负责“这个技能是干什么的、什么时候该用它”。
-- 它不改任何第三方技能文件：索引只写在分发员自己的 `SKILLS-INDEX.md` 里。
+## 常见问题
+
+**提示 `python3` 不是内部或外部命令？**
+Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https://www.python.org/downloads/) 安装 Python 3，安装时勾选 "Add Python to PATH"。
+
+**我只装了十几个技能，需要这个吗？**
+不太需要。大多数 AI 工具本来就会把每个技能的简介给 AI 看，技能少时 AI 自己挑得过来。技能装到几十上百个、或者分散在好几个工具里时，分发员才真正有用。
+
+**会改动或删除我的技能吗？**
+不会。扫描脚本只读你的技能文件。
+
+**索引里会有我的隐私吗？**
+索引和地图里有技能名称、说明和本机路径。它们只存在你自己的电脑上，`.gitignore` 已经把它们排除在外，不会被提交到 git。
+
+**会多花很多 token 吗？**
+建索引由脚本完成，不花 token。每个任务只搜几行索引、读几个候选的开头，实测一个任务多读 6 到 9 KB 文字。
+
+**它会帮我装新技能吗？**
+不会。它只管已经装好的技能。库里没有合适的，它会直接告诉你缺什么。
+
+## 局限
+
+- **不能保证每次都找对**：匹配靠技能说明加 AI 判断，说明写得含糊的技能可能被漏掉。没找到时它会直说。
+- **索引是快照**：装了新技能不重建，分发员就不知道它存在。AI 拿不准时会用 `--check` 检查一下。
+- **不评判技能好坏**：只管"干什么、什么时候用"，好不好用记在实战记录里。
+- **插件自带的技能扫不到**：Claude Code 插件里的技能不在技能文件夹里，但 Claude 本身照样能用。
 
 ## 文件结构
 
 ```text
 skill-dispatcher/
-├── SKILL.md                  # skill 本体：工作流、规则、索引格式
-├── README.md                 # 本文件：安装与使用说明
-├── SKILLS-INDEX.md           # 索引（首次重建后生成，各人各不相同，不随 skill 分发）
-└── scripts/
-    └── index_skills.py       # 机械扫描脚本（Python 3 标准库，零依赖，只读）
+├── SKILL.md                  # 给 AI 看的工作说明（分发员本体）
+├── scripts/index_skills.py   # 扫描脚本（Python 3 标准库，零依赖）
+├── assets/skills-map.html    # 技能地图的网页模板
+├── tests/                    # 测试：python -m unittest discover -s tests
+├── docs/                     # 介绍页（GitHub Pages）、技能地图示例、实战案例
+├── SKILLS-INDEX.md           # 建索引后生成，每台电脑不同，不提交
+├── SKILLS-MAP.html           # 同上：给你看的技能地图
+└── SKILLS-NOTES.md           # AI 记的技能笔记和实战记录，不提交
 ```
 
-## 版本
+## 更新记录
 
-- v0.1.0（2026-12-07）：首版。扫描、通读、打标签、写索引、分发五步工作流；
-  索引脚本；多技能任务按阶段分发；实战记录反馈。
+- **v0.2.0（2026-12-07）**
+  - 扫描脚本直接生成索引，几秒钟完成，不再需要 AI 逐个读几百份 `SKILL.md`。
+  - 新增技能地图 `SKILLS-MAP.html`：本地网页，可搜索、筛选，能看到没装好的技能，支持深色模式。
+  - 不带参数时自动扫描各工具的标准目录；新增 `--write-index`、`--check`、`--only`、`--list-default-roots`。
+  - 修复：Windows 目录联接造成的重复计数和死循环；带 BOM 的文件读不出说明；隐藏目录被漏扫。
+  - 同一技能的多份相同拷贝自动合并；作者写的中文名、标签、触发词收进关键词。
+  - 分发规则按 1613 个技能的实测调整：候选只读开头、跳过空壳和维护用技能、缺材料先问。
+  - AI 写的笔记单独放进 `SKILLS-NOTES.md`，重建索引不会覆盖。
+- **v0.1.0（2026-12-07）**：首版。
+
+## 许可
+
+[MIT](LICENSE)

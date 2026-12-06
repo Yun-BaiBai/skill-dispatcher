@@ -1,0 +1,357 @@
+"""Tests for scripts/index_skills.py. Standard library only.
+
+Run from the repo root:  python -m unittest discover -s tests -v
+"""
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
+
+import index_skills as ix  # noqa: E402
+
+
+def write(path, content, raw=False):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(content if raw else content.encode("utf-8"))
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def skill(name, desc="does a thing"):
+    return "---\nname: %s\ndescription: %s\n---\n\n# %s\n\nBody.\n" % (name, desc, name)
+
+
+def make_dir_link(link, target):
+    """Symlink on POSIX, junction on Windows (no admin needed). False if impossible."""
+    if os.name == "nt":
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", link, target], capture_output=True)
+        return r.returncode == 0
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return True
+    except OSError:
+        return False
+
+
+def remove_dir_link(link):
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "rmdir", link], capture_output=True)
+    elif os.path.islink(link):
+        os.unlink(link)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="skill-dispatcher-test-")
+        self.links = []
+
+    def tearDown(self):
+        for link in reversed(self.links):   # remove links first so rmtree never follows them
+            remove_dir_link(link)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def p(self, *parts):
+        return os.path.join(self.tmp, *parts)
+
+    def link(self, link, target):
+        if not make_dir_link(link, target):
+            self.skipTest("cannot create directory links here")
+        self.links.append(link)
+
+    def names(self, inv):
+        return sorted(s["name"] for s in inv["skills"])
+
+
+class ParseTests(unittest.TestCase):
+    def test_plain(self):
+        fm, body = ix.parse_frontmatter(skill("a", "hello"))
+        self.assertEqual(fm, {"name": "a", "description": "hello"})
+        self.assertIn("Body.", body)
+
+    def test_crlf_and_folded(self):
+        text = "---\r\nname: x\r\ndescription: >\r\n  line one\r\n  line two\r\n---\r\nbody\r\n"
+        fm, _ = ix.parse_frontmatter(text)
+        self.assertEqual(fm["description"], "line one line two")
+
+    def test_quoted_multiline(self):
+        fm, _ = ix.parse_frontmatter('---\nname: x\ndescription: "starts here\n  and ends here"\n---\n')
+        self.assertEqual(fm["description"], "starts here and ends here")
+
+    def test_single_quote_escape(self):
+        fm, _ = ix.parse_frontmatter("---\nname: x\ndescription: 'it''s fine'\n---\n")
+        self.assertEqual(fm["description"], "it's fine")
+
+    def test_nested_keys_do_not_leak_into_description(self):
+        text = "---\nname: x\ndescription: short\nmetadata:\n  author: someone\n---\n"
+        fm, _ = ix.parse_frontmatter(text)
+        self.assertEqual(fm["description"], "short")
+
+    def test_lists_and_keywords(self):
+        text = "\n".join([
+            "---",
+            "name: card",
+            'zh_name: "小红书卡片"',
+            "description: makes cards",
+            "zh_description: 做小红书图文卡片",
+            "tags: [social, cards]",
+            "triggers:",
+            '  - "做小红书"',
+            "  - 'xhs card'",
+            "metadata:",
+            "  author: x",
+            "---",
+            "",
+        ])
+        fm, _ = ix.parse_frontmatter(text)
+        self.assertEqual(fm["triggers"], ["做小红书", "xhs card"])
+        self.assertEqual(ix.keywords_of(fm), ["小红书卡片", "social", "cards", "做小红书", "xhs card"])
+
+    def test_unindented_list(self):
+        fm, _ = ix.parse_frontmatter("---\nname: x\ntriggers:\n- one\n- two\ndescription: d\n---\n")
+        self.assertEqual(fm["triggers"], ["one", "two"])
+        self.assertEqual(fm["description"], "d")
+
+    def test_no_frontmatter(self):
+        fm, body = ix.parse_frontmatter("# Title\n\nJust text.\n")
+        self.assertEqual(fm, {})
+        self.assertEqual(ix.first_paragraph(body), "Just text.")
+
+    def test_first_paragraph_skips_code_and_tables(self):
+        body = "# T\n\n```\ncode\n```\n\n| a | b |\n\nReal purpose\ncontinues.\n\nSecond."
+        self.assertEqual(ix.first_paragraph(body), "Real purpose continues.")
+
+
+class ScanTests(Base):
+    def test_zh_description_appended(self):
+        text = "---\nname: c\ndescription: makes cards\nzh_description: 做卡片\n---\n"
+        write(self.p("root", "c", "SKILL.md"), text)
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["skills"][0]["description"], "makes cards / 做卡片")
+
+    def test_bom_is_read(self):
+        write(self.p("root", "bom", "SKILL.md"), b"\xef\xbb\xbf" + skill("bom-skill", "has bom").encode(), raw=True)
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["skills"][0]["name"], "bom-skill")
+        self.assertEqual(inv["skills"][0]["description"], "has bom")
+
+    def test_hidden_dirs_scanned_but_git_skipped(self):
+        write(self.p("root", "repo", ".claude", "skills", "hid", "SKILL.md"), skill("hidden-one"))
+        write(self.p("root", "repo", ".git", "x", "SKILL.md"), skill("in-git"))
+        write(self.p("root", "repo", "node_modules", "y", "SKILL.md"), skill("in-deps"))
+        write(self.p("root", ".system", "sys", "SKILL.md"), skill("system-one"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(self.names(inv), ["hidden-one", "system-one"])
+
+    def test_sub_skills_counted_separately(self):
+        for n in ("a", "b", "c"):
+            write(self.p("root", "multi", "skills", n, "SKILL.md"), skill(n))
+        write(self.p("root", "empty", "README.md"), "nothing")
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["total_skills"], 3)
+        self.assertEqual(inv["sub_skills"], 3)
+        self.assertEqual(inv["repos_without_skill_md"], ["empty"])
+
+    def test_root_that_is_one_skill_lowercase(self):
+        write(self.p("single", "skill.md"), skill("solo"))
+        inv = ix.build_inventory([self.p("single")])
+        self.assertEqual(self.names(inv), ["solo"])
+        self.assertFalse(inv["skills"][0]["is_sub_skill"])
+
+    def test_body_fallback_and_none(self):
+        write(self.p("root", "a", "SKILL.md"), "# A\n\nMakes slides from notes.\n")
+        write(self.p("root", "b", "SKILL.md"), "# B\n")
+        inv = ix.build_inventory([self.p("root")])
+        by = {s["name"]: s for s in inv["skills"]}
+        self.assertEqual(by["a"]["description_source"], "body")
+        self.assertEqual(by["a"]["description"], "Makes slides from notes.")
+        self.assertEqual(by["b"]["description_source"], "none")
+        self.assertEqual(inv["without_description"], 1)
+
+    def test_link_loop_does_not_inflate(self):
+        write(self.p("root", "real", "SKILL.md"), skill("looped"))
+        self.link(self.p("root", "real", "loop"), self.p("root"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(self.names(inv), ["looped"])
+
+    def test_same_library_linked_into_two_tools_counted_once(self):
+        write(self.p("hub", "pptx", "SKILL.md"), skill("pptx"))
+        os.makedirs(self.p("claude"))
+        os.makedirs(self.p("codex"))
+        self.link(self.p("claude", "pptx"), self.p("hub", "pptx"))
+        self.link(self.p("codex", "pptx"), self.p("hub", "pptx"))
+        inv = ix.build_inventory([self.p("claude"), self.p("codex")])
+        self.assertEqual(inv["total_skills"], 1)
+        self.assertEqual(inv["total_repos"], 1)
+        self.assertEqual(len(inv["linked_duplicates"]), 1)
+        self.assertEqual(inv["repos_without_skill_md"], [])
+
+    def test_linked_skill_is_followed(self):
+        write(self.p("elsewhere", "tool", "SKILL.md"), skill("linked-in"))
+        os.makedirs(self.p("root"))
+        self.link(self.p("root", "tool"), self.p("elsewhere", "tool"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(self.names(inv), ["linked-in"])
+
+    def test_broken_link_reported(self):
+        os.makedirs(self.p("gone"))
+        os.makedirs(self.p("root"))
+        self.link(self.p("root", "dangling"), self.p("gone"))
+        os.rmdir(self.p("gone"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["total_skills"], 0)
+        self.assertEqual(len(inv["broken_links"]), 1)
+        self.assertEqual(inv["repos_without_skill_md"], [])
+
+    def test_identical_copies_merged(self):
+        text = skill("dup", "same content")
+        write(self.p("root", "repo", "skills", "dup", "SKILL.md"), text)
+        write(self.p("root", "repo", ".claude", "skills", "dup", "SKILL.md"), text)
+        write(self.p("root", "repo", "plugins", "x", "skills", "dup", "SKILL.md"), text)
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["total_skills"], 1)
+        self.assertEqual(inv["merged_copies"], 2)
+        self.assertEqual(inv["skills"][0]["relative_path"], "skills/dup/SKILL.md")
+        self.assertEqual(inv["duplicate_names"], {})
+
+    def test_duplicate_names_reported(self):
+        write(self.p("root", "one", "SKILL.md"), skill("banner", "makes ad banners"))
+        write(self.p("root", "two", "SKILL.md"), skill("banner", "makes web hero banners"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["duplicate_names"], {"banner": 2})
+
+    def test_missing_root(self):
+        inv = ix.build_inventory([self.p("nope")])
+        self.assertEqual(inv["roots"], [])
+        self.assertEqual(len(inv["roots_missing"]), 1)
+
+
+class CommandTests(Base):
+    def setUp(self):
+        super().setUp()
+        # Keep the real ~/.claude/skills etc. of the machine running the tests out of scope.
+        self._default_roots = ix.default_roots
+        ix.default_roots = lambda: []
+
+    def tearDown(self):
+        ix.default_roots = self._default_roots
+        super().tearDown()
+
+    def run_main(self, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = ix.main(list(args))
+        return code, buf.getvalue()
+
+    def test_write_check_and_changes(self):
+        root, out = self.p("root"), self.p("out")
+        write(self.p("root", "a", "SKILL.md"), skill("a", "uses | pipes"))
+        write(self.p("root", "b", "SKILL.md"), skill("b"))
+
+        code, text = self.run_main("--write-index", "--out-dir", out, root)
+        self.assertEqual(code, 0)
+        self.assertIn("首次生成", text)
+        md = read(os.path.join(out, ix.INDEX_NAME))
+        self.assertIn("uses \\| pipes", md)          # pipes escaped, table stays intact
+        self.assertIn("| a | a | uses", md)
+
+        page = read(os.path.join(out, ix.MAP_NAME))
+        self.assertNotIn(ix.MAP_PLACEHOLDER, page)
+        self.assertIn('"name":"a"', page)
+
+        self.assertEqual(self.run_main("--check", "--out-dir", out, root)[0], 0)
+
+        write(self.p("root", "a", "SKILL.md"), skill("a", "new text"))   # changed
+        shutil.rmtree(self.p("root", "b"))                               # removed
+        write(self.p("root", "c", "SKILL.md"), skill("c"))               # added
+        code, text = self.run_main("--check", "--out-dir", out, root)
+        self.assertEqual(code, 1)
+        self.assertIn("索引已过期", text)
+
+        code, text = self.run_main("--write-index", "--out-dir", out, root)
+        inv = json.loads(read(os.path.join(out, ix.INVENTORY_NAME)))
+        names = lambda k: [x["name"] for x in inv["changes"][k]]
+        self.assertEqual(names("added"), ["c"])
+        self.assertEqual(names("removed"), ["b"])
+        self.assertEqual(names("changed"), ["a"])
+
+    def test_dir_given_once_is_kept_for_check_and_rebuild(self):
+        root, extra, out = self.p("root"), self.p("extra"), self.p("out")
+        write(self.p("root", "a", "SKILL.md"), skill("a"))
+        write(self.p("extra", "b", "SKILL.md"), skill("b"))
+        ix.default_roots = lambda: [root]                    # pretend root is a standard dir
+        self.assertEqual(self.run_main("--write-index", "--out-dir", out, extra)[0], 0)
+        inv = json.loads(read(os.path.join(out, ix.INVENTORY_NAME)))
+        self.assertEqual(sorted(s["name"] for s in inv["skills"]), ["a", "b"])
+        code, text = self.run_main("--check", "--out-dir", out)   # no args, as SKILL.md runs it
+        self.assertEqual(code, 0, text)
+
+    def test_only_scans_exactly_the_given_dirs(self):
+        root, extra, out = self.p("root"), self.p("extra"), self.p("out")
+        write(self.p("root", "a", "SKILL.md"), skill("a"))
+        write(self.p("extra", "b", "SKILL.md"), skill("b"))
+        ix.default_roots = lambda: [root]
+        self.run_main("--write-index", "--only", "--out-dir", out, extra)
+        inv = json.loads(read(os.path.join(out, ix.INVENTORY_NAME)))
+        self.assertEqual([s["name"] for s in inv["skills"]], ["b"])
+
+    def test_new_plainer_copy_is_not_a_change(self):
+        root, out = self.p("root"), self.p("out")
+        text = skill("x", "same")
+        write(self.p("root", "repo", ".claude", "skills", "x", "SKILL.md"), text)
+        self.run_main("--write-index", "--out-dir", out, root)
+        write(self.p("root", "repo", "skills", "x", "SKILL.md"), text)    # becomes the kept path
+        code, out_text = self.run_main("--check", "--out-dir", out, root)
+        self.assertEqual(code, 0, out_text)
+
+    def test_unwritable_out_dir_is_reported_not_raised(self):
+        write(self.p("root", "a", "SKILL.md"), skill("a"))
+        write(self.p("blocker"), "a file where the folder should be")
+        with redirect_stderr(io.StringIO()) as err:
+            code, _ = self.run_main("--write-index", "--out-dir", self.p("blocker", "sub"), self.p("root"))
+        self.assertEqual(code, 2)
+        self.assertIn("--out-dir", err.getvalue())
+
+    def test_header_change_list_is_capped(self):
+        inv = ix.build_inventory([self.p("nope")])
+        many = [{"name": "s%02d" % i, "repo": "r", "path": "/p/%d" % i} for i in range(30)]
+        md = ix.render_markdown(inv, {"added": many, "removed": [], "changed": []})
+        self.assertIn("另有 10 个", md)
+        self.assertNotIn("s25", md)
+
+    def test_map_escapes_script_end(self):
+        inv = {"generated_at": "x", "roots": [], "duplicate_names": {}, "repos_without_skill_md": [],
+               "broken_links": [], "skills": [{"name": "evil", "description": "</script><b>x", "copies": []}]}
+        page = ix.render_map(inv, "<script>const D = " + ix.MAP_PLACEHOLDER + ";</script>")
+        self.assertEqual(page.count("</script>"), 1)
+
+    def test_check_without_index(self):
+        os.makedirs(self.p("root"))
+        self.assertEqual(self.run_main("--check", "--out-dir", self.p("out"), self.p("root"))[0], 1)
+
+    def test_default_json_is_valid(self):
+        write(self.p("root", "a", "SKILL.md"), skill("a"))
+        code, text = self.run_main(self.p("root"))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(text)["total_skills"], 1)
+
+    def test_no_roots_found(self):
+        with redirect_stderr(io.StringIO()):
+            code, _ = self.run_main(self.p("nope"))
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
