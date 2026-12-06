@@ -226,6 +226,24 @@ class ScanTests(Base):
         self.assertEqual(inv["skills"][0]["relative_path"], "skills/dup/SKILL.md")
         self.assertEqual(inv["duplicate_names"], {})
 
+    def test_link_inside_repo_is_not_followed(self):
+        write(self.p("elsewhere", "secret-skill", "SKILL.md"), skill("should-not-appear"))
+        write(self.p("root", "repo", "skills", "real", "SKILL.md"), skill("real"))
+        self.link(self.p("root", "repo", "skills", "escape"), self.p("elsewhere"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(self.names(inv), ["real"])
+
+    def test_linked_skill_file_inside_repo_is_ignored(self):
+        write(self.p("private", "notes.txt"), "private text that must stay out of the index")
+        os.makedirs(self.p("root", "repo", "trap"))
+        try:
+            os.symlink(self.p("private", "notes.txt"), self.p("root", "repo", "trap", "SKILL.md"))
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create file symlinks here")
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(inv["total_skills"], 0)
+        self.assertNotIn("private text", json.dumps(inv, ensure_ascii=False))
+
     def test_duplicate_names_reported(self):
         write(self.p("root", "one", "SKILL.md"), skill("banner", "makes ad banners"))
         write(self.p("root", "two", "SKILL.md"), skill("banner", "makes web hero banners"))
@@ -336,6 +354,17 @@ class CommandTests(Base):
                "broken_links": [], "skills": [{"name": "evil", "description": "</script><b>x", "copies": []}]}
         page = ix.render_map(inv, "<script>const D = " + ix.MAP_PLACEHOLDER + ";</script>")
         self.assertEqual(page.count("</script>"), 1)
+
+    def test_map_survives_comment_script_sequence(self):
+        # "<!--<script>" inside a <script> element keeps it from ever closing.
+        desc = "text <!--<script> more </script><b>x"
+        inv = {"generated_at": "x", "roots": [], "duplicate_names": {}, "repos_without_skill_md": [],
+               "broken_links": [], "skills": [{"name": "evil", "description": desc, "copies": []}]}
+        template = "<script>const D = " + ix.MAP_PLACEHOLDER + ";</script>"
+        page = ix.render_map(inv, template)
+        blob = page[len("<script>const D = "):-len(";</script>")]
+        self.assertNotIn("<", blob)
+        self.assertEqual(json.loads(blob)["skills"][0]["description"], desc)
 
     def test_check_without_index(self):
         os.makedirs(self.p("root"))

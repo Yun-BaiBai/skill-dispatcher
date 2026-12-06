@@ -17,9 +17,10 @@ otherwise).
 
 What it handles:
 - A repo with N SKILL.md files counts as N skills (sub-skills), not 1.
-- Symlinks and Windows junctions are followed, but each real directory is
-  visited once: link loops cannot inflate the count, and a library linked
-  into several tools' skill dirs is listed once (see `linked_duplicates`).
+- Symlinks and Windows junctions directly in a skills dir are followed (each
+  real directory once, so a library linked into several tools' skill dirs is
+  listed once, see `linked_duplicates`). Links inside a skill or repo are
+  never followed, so a repo cannot steer the scan elsewhere on the disk.
 - UTF-8 with or without BOM, LF or CRLF line endings.
 - Hidden dirs such as `.claude/skills` or `.system` are scanned; only VCS,
   dependency and cache dirs (.git, node_modules, ...) are skipped.
@@ -208,7 +209,9 @@ def read_skill(path):
 
 # ---------------------------------------------------------------- scanning
 
-_REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: symlinks and junctions on Windows
+# Windows reparse tag of a directory junction. Only junctions and symlinks
+# count as links: OneDrive placeholders and other reparse points are files.
+_IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003
 
 
 def _is_link(entry):
@@ -216,18 +219,19 @@ def _is_link(entry):
         return True
     if os.name == "nt":
         try:
-            return bool(entry.stat(follow_symlinks=False).st_file_attributes & _REPARSE_POINT)
-        except (OSError, AttributeError):
+            return getattr(entry.stat(follow_symlinks=False), "st_reparse_tag", 0) == _IO_REPARSE_TAG_MOUNT_POINT
+        except OSError:
             return False
     return False
 
 
 def find_skill_files(top, visited):
-    """All SKILL.md under `top`, following links but entering each real dir once.
+    """All SKILL.md under `top`, entering each real dir once.
 
-    Resolving the real path of every directory is slow on Windows, so it is
-    only done for links; a plain subdirectory's real path is its parent's real
-    path plus its name.
+    `top` itself may be a link (that is how shared libraries are wired into
+    each tool's skills dir), but nothing inside it is followed: a link inside
+    a repo could point at the whole disk, and a linked SKILL.md could point at
+    a private file whose text would then land in the index.
     """
     found = []
     stack = [(top, real(top))]
@@ -244,9 +248,10 @@ def find_skill_files(top, visited):
             if e.name in SKIP_DIRS:
                 continue
             try:
+                if _is_link(e):
+                    continue
                 if e.is_dir():
-                    child = real(e.path) if _is_link(e) else os.path.join(key, os.path.normcase(e.name))
-                    stack.append((e.path, child))
+                    stack.append((e.path, os.path.join(key, os.path.normcase(e.name))))
                 elif is_skill_file(e.name) and e.is_file():
                     found.append(e.path)
             except OSError:
@@ -489,8 +494,10 @@ def render_map(inv, template_text):
         "skills": [dict({k: s.get(k) for k in keep}, copies=len(s.get("copies", []))) for s in inv["skills"]],
     }
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    # Keep the JSON from closing the <script> tag early.
-    blob = blob.replace("</", "<\\/")
+    # No "<" may reach the <script> element at all: "</script>" would close it
+    # early and "<!--<script>" would keep it from ever closing. "<" only occurs
+    # inside JSON strings, where the < escape means the same character.
+    blob = blob.replace("<", "\\u003c")
     if MAP_PLACEHOLDER not in template_text:
         raise ValueError("map template has no data placeholder")
     return template_text.replace(MAP_PLACEHOLDER, blob, 1)

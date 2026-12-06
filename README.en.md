@@ -95,7 +95,7 @@ python3 scripts/index_skills.py --write-index ~/my-skills     # add a custom fol
 python3 scripts/index_skills.py ~/my-skills                   # scan one folder, print JSON
 ```
 
-The script only reads your skills and never changes a skill's files. The only files it writes are `SKILLS-INDEX.md`, `SKILLS-MAP.html` and `.skills-inventory.json` in its own folder, and only with `--write-index`.
+The script only reads your skills and never changes a skill's files. It follows links only at the top level of a skills dir, never inside a skill repo, so a repo cannot steer the scan elsewhere on the disk or pull a private file into the index. The only files it writes are `SKILLS-INDEX.md`, `SKILLS-MAP.html` and `.skills-inventory.json` in its own folder, and only with `--write-index`.
 
 ## Limits
 
