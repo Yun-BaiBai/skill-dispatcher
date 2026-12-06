@@ -61,7 +61,7 @@ git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.clau
 把下面这行加进 AI 的全局说明，没有这个文件就新建一个：
 
 ```text
-接到任务时，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引、打开候选技能看开头；动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。
+接到任务时，如果技能列表里没有一眼对口的技能、或者拿不准该用哪个，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引；走了这个流程，就在动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。
 ```
 
 | 工具 | 加到哪里 |
@@ -72,6 +72,7 @@ git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.clau
 | Cursor | 设置 → Rules → User Rules |
 
 > 为什么必须加？没有哪个技能能强迫自己被运行。不加这行，AI 只有在你的话碰巧撞上分发员的说明时才会想起它。
+> 这行规矩只在"拿不准"时生效：有一眼对口的技能时，AI 会直接用那个。
 
 ### 3. 对 AI 说一句话
 
@@ -152,6 +153,7 @@ Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https:/
 
 ## 局限
 
+- **一眼对口时不走分发**：技能列表里有一个一眼对口的技能（比如做 PPT 就有 `pptx`），AI 会直接用它，不查索引。这是有意的：分发员管的是那些不显眼、容易被忘掉的技能。我们实测过，这种时候就算规矩写成"每个任务都查"，AI 也会跳过；想强制每次都查，只能在 Claude Code 里配提示钩子（hook）。
 - **不能保证每次都找对**：匹配靠技能说明加 AI 判断，说明写得含糊的技能可能被漏掉。没找到时它会直说。
 - **索引是快照**：装了新技能不重建，分发员就不知道它存在。AI 拿不准时会用 `--check` 检查一下。
 - **不评判技能好坏**：只管"干什么、什么时候用"，好不好用记在实战记录里。

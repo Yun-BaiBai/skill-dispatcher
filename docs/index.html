@@ -352,7 +352,7 @@ footer.site p { color: var(--muted); }
         <div>
           <h3>加一行规矩</h3>
           <p id="s2-text"></p>
-          <div class="cmd"><pre id="s2-cmd">接到任务时，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引、打开候选技能看开头；动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。</pre><button class="copy" type="button" data-copy-from="s2-cmd">复制</button></div>
+          <div class="cmd"><pre id="s2-cmd">接到任务时，如果技能列表里没有一眼对口的技能、或者拿不准该用哪个，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引；走了这个流程，就在动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。</pre><button class="copy" type="button" data-copy-from="s2-cmd">复制</button></div>
           <p>不加这行，AI 只在你的话碰巧撞上分发员的说明时才会想起它。没有哪个技能能强迫自己被运行。</p>
         </div>
       </li>
@@ -371,6 +371,7 @@ footer.site p { color: var(--muted); }
     <div>
       <h2>它做不到的</h2>
       <div class="limits">
+        <p><strong>一眼对口时不走分发。</strong>技能列表里有一眼对口的技能，AI 会直接用它。分发员管的是那些容易被忘掉的技能。</p>
         <p><strong>不能保证每次都找对。</strong>匹配靠技能说明加 AI 判断，说明写得含糊的技能可能漏掉。没找到时它会直说。</p>
         <p><strong>索引是快照。</strong>装了新技能不重建，它就不知道。</p>
         <p><strong>不评判技能好坏。</strong>只管干什么、什么时候用；好不好用，记在实战记录里。</p>

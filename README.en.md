@@ -55,7 +55,7 @@ No git? Use **Code → Download ZIP**, unzip, rename the folder to `skill-dispat
 ### 2. Add one line to your agent's global instructions (don't skip)
 
 ```text
-At the start of each task, read skill-dispatcher's SKILL.md and follow its routine: search the skill index, open the top of likely skills, say which skills you will use before starting, and log the result in its SKILLS-NOTES.md.
+When starting a task and no skill in your list is an obvious fit, or you are unsure which one applies, read skill-dispatcher's SKILL.md and follow its routine to search the skill index; when you do, say which skills you will use before starting and log the result in its SKILLS-NOTES.md.
 ```
 
 | Tool | Where |
@@ -99,6 +99,7 @@ The script only reads your skills and never changes a skill's files. It follows 
 
 ## Limits
 
+- When a skill in the agent's list is an obvious fit (`pptx` for a deck), the agent uses it directly and skips the index. That is by design: the dispatcher is for the skills that are easy to forget. In our tests, even a rule saying "always check the index" was skipped in that case; forcing it every time needs a Claude Code prompt hook.
 - It can miss a skill whose description is vague. When nothing fits, the agent says so.
 - The index is a snapshot: rebuild after installing or removing skills (`--check` tells you).
 - It does not judge skill quality, and it never installs new skills.
