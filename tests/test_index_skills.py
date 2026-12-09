@@ -256,6 +256,110 @@ class ScanTests(Base):
         self.assertEqual(len(inv["roots_missing"]), 1)
 
 
+class NoiseAndFavoriteTests(Base):
+    def test_backup_and_disabled_dirs_skipped_and_reported(self):
+        write(self.p("root", "pptx", "SKILL.md"), skill("pptx", "current"))
+        for d in ("pptx.bak", "pptx-backup", "old-tool.disabled", "pptx-deprecated", "x.bak2026"):
+            write(self.p("root", d, "SKILL.md"), skill("pptx", "stale copy " + d))
+        write(self.p("root", "repo", "skills", "a", "SKILL.md"), skill("a"))
+        write(self.p("root", "repo", "skills", "a.old", "SKILL.md"), skill("a", "old"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(self.names(inv), ["a", "pptx"])
+        self.assertEqual(len(inv["skipped_backups"]), 6)
+        self.assertEqual(inv["duplicate_names"], {})
+
+    def test_skill_named_backup_is_kept_without_a_base_sibling(self):
+        write(self.p("root", "mysql-backup", "SKILL.md"), skill("mysql-backup", "Back up MySQL databases"))
+        write(self.p("root", "repo", "skills", "notion-backup", "SKILL.md"), skill("notion-backup"))
+        inv = ix.build_inventory([self.p("root")])
+        self.assertEqual(self.names(inv), ["mysql-backup", "notion-backup"])
+        self.assertEqual(inv["skipped_backups"], [])
+
+    def test_load_favorites(self):
+        notes = "\n".join([
+            "# 技能笔记",
+            "## pptx（anthropics__skills）",
+            "- 用途：出 .pptx 文件",
+            "- 首选",
+            "## slides（ui-ux-pro-max）",
+            "- 首选：否",
+            "## ★ impeccable（pbakaus__impeccable）",
+            "- 用途：设计",
+            "## video (marketing)",
+            "- 首选：剪视频先用它，否则用 ffmpeg",
+            "## docx（anthropics__skills）",
+            "- 首选：不用了",
+        ])
+        write(self.p("out", ix.NOTES_NAME), notes)
+        self.assertEqual(ix.load_favorites(self.p("out")), {"pptx", "impeccable", "video"})
+        self.assertEqual(ix.load_favorites(self.p("nowhere")), set())
+
+
+class FindTests(unittest.TestCase):
+    def inv(self, *skills):
+        return {"skills": [dict({"repo": "r", "relative_path": n + "/SKILL.md", "path": "/s/" + n,
+                                 "keywords": []}, name=n, description=d, **extra)
+                           for n, d, extra in skills]}
+
+    def names(self, found):
+        return [r["name"] for r in found]
+
+    def test_chinese_is_cut_into_pairs(self):
+        tokens = ix.search_tokens("帮我做一个季度汇报的PPT")
+        self.assertIn("季度", tokens)
+        self.assertIn("汇报", tokens)
+        self.assertIn("ppt", tokens)
+        self.assertNotIn("一个", tokens)          # filler characters are dropped
+        self.assertIn("剪", ix.search_tokens("剪一条视频"))   # a one-character word with meaning stays
+
+    def test_words_containing_filler_characters_stay_whole(self):
+        for word in ("更新", "备份", "地图", "本地", "了解"):
+            self.assertIn(word, ix.search_tokens("帮我%s一下" % word))
+        inv = self.inv(("db-saver", "定期备份数据库到本地", {}), ("weather", "天气预报", {}))
+        self.assertEqual(self.names(ix.find_skills(inv, "备份数据库")), ["db-saver"])
+
+    def test_prefix_match_allows_only_a_short_tail(self):
+        inv = self.inv(("algorithmic-art", "Generative art with p5.js.", {}),
+                       ("artifact-builder", "Build artifacts and webhooks.", {}),
+                       ("pptx", "Edit pptx files.", {}))
+        self.assertEqual(self.names(ix.find_skills(inv, "generative art")), ["algorithmic-art"])
+        self.assertEqual(self.names(ix.find_skills(inv, "web")), [])
+        self.assertEqual(self.names(ix.find_skills(inv, "ppt")), ["pptx"])
+
+    def test_chinese_request_finds_english_skill(self):
+        inv = self.inv(("pptx", "Create and edit PowerPoint presentations.", {}),
+                       ("weather", "Get the weather forecast.", {}))
+        self.assertEqual(self.names(ix.find_skills(inv, "帮我做一个季度汇报的PPT")), ["pptx"])
+
+    def test_rare_words_beat_common_ones(self):
+        skills = [("tool-%d" % i, "A cli helper for tasks.", {}) for i in range(20)]
+        skills.append(("ffmpeg-skill", "A cli helper to cut video with ffmpeg.", {}))
+        found = ix.find_skills(self.inv(*skills), "cli ffmpeg")
+        self.assertEqual(found[0]["name"], "ffmpeg-skill")
+
+    def test_name_hit_beats_description_hit(self):
+        inv = self.inv(("notes", "Mentions slides once.", {}), ("slides", "Build decks.", {}))
+        self.assertEqual(self.names(ix.find_skills(inv, "slides"))[0], "slides")
+
+    def test_same_name_skills_take_one_line(self):
+        inv = self.inv(("pptx", "PowerPoint files.", {}), ("pptx", "PowerPoint files, other repo.", {}))
+        found = ix.find_skills(inv, "ppt")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["same_name_others"], 1)
+
+    def test_favorite_wins_a_close_call_but_never_appears_unmatched(self):
+        inv = self.inv(("deck-a", "Make slides.", {}), ("deck-b", "Make slides.", {}),
+                       ("weather", "Get the weather forecast.", {}))
+        found = ix.find_skills(inv, "slides", favorites={"deck-b", "weather"})
+        self.assertEqual(self.names(found), ["deck-b", "deck-a"])
+        self.assertTrue(found[0]["favorite"])
+
+    def test_nothing_found(self):
+        inv = self.inv(("pptx", "PowerPoint files.", {}),)
+        self.assertEqual(ix.find_skills(inv, "做饭"), [])
+        self.assertEqual(ix.find_skills(inv, "的了吗"), [])
+
+
 class CommandTests(Base):
     def setUp(self):
         super().setUp()
@@ -348,6 +452,37 @@ class CommandTests(Base):
         md = ix.render_markdown(inv, {"added": many, "removed": [], "changed": []})
         self.assertIn("另有 10 个", md)
         self.assertNotIn("s25", md)
+
+    def test_find_command_uses_saved_index_and_favorites(self):
+        root, out = self.p("root"), self.p("out")
+        write(self.p("root", "pptx", "SKILL.md"), skill("pptx", "Create PowerPoint presentations"))
+        write(self.p("root", "deck", "SKILL.md"), skill("deck", "Create PowerPoint presentations too"))
+        write(self.p("out", ix.NOTES_NAME), "## deck（deck）\n- 首选\n")
+        self.run_main("--write-index", "--out-dir", out, root)
+        md = read(os.path.join(out, ix.INDEX_NAME))
+        self.assertIn("| ★ deck |", md)
+        code, text = self.run_main("--find", "做 PPT", "--out-dir", out)
+        self.assertEqual(code, 0)
+        self.assertLess(text.index("deck"), text.index("pptx"))
+        self.assertIn("★首选", text)
+        code, text = self.run_main("--find", "做饭", "--out-dir", out)
+        self.assertIn("没有找到相关技能", text)
+
+    def test_find_without_index_scans_once(self):
+        write(self.p("root", "pptx", "SKILL.md"), skill("pptx", "Create PowerPoint presentations"))
+        ix.default_roots = lambda: [self.p("root")]
+        code, text = self.run_main("--find", "ppt", "--out-dir", self.p("out"))
+        self.assertEqual(code, 0)
+        self.assertIn("临时扫描", text)
+        self.assertIn("pptx", text)
+
+    def test_find_with_dirs_searches_those_not_the_saved_index(self):
+        write(self.p("old", "slides", "SKILL.md"), skill("slides", "Make slides"))
+        write(self.p("new", "pptx", "SKILL.md"), skill("pptx", "Create PowerPoint presentations"))
+        self.run_main("--write-index", "--only", "--out-dir", self.p("out"), self.p("old"))
+        code, text = self.run_main("--find", "ppt", "--out-dir", self.p("out"), self.p("new"))
+        self.assertIn("pptx", text)
+        self.assertNotIn("slides", text.split("\n", 1)[1])
 
     def test_map_escapes_script_end(self):
         inv = {"generated_at": "x", "roots": [], "duplicate_names": {}, "repos_without_skill_md": [],

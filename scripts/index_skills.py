@@ -8,6 +8,7 @@ On Windows run it with `python` or `py` instead of `python3`.
     python3 index_skills.py DIR [DIR ...]   # scan these dirs instead, print JSON
     python3 index_skills.py --write-index   # scan and write SKILLS-INDEX.md
     python3 index_skills.py --check         # is SKILLS-INDEX.md still up to date?
+    python3 index_skills.py --find "做季度汇报 PPT"   # the skills most related to a task
     python3 index_skills.py --list-default-roots
 
 It only reads your skills and never changes a SKILL.md. The only files it ever
@@ -34,6 +35,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -49,6 +51,12 @@ SKIP_DIRS = {
     ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
     ".next", ".cache",
 }
+# Backup and retired copies of a skill ("pptx.bak", "pptx.old", "x.disabled") are
+# not installed skills; indexing them would only add stale same-name entries.
+# "-backup" / "-deprecated" can also be a real skill's name ("mysql-backup"), so
+# those count as copies only when the folder without the suffix sits beside them.
+NOISE_DOTTED_RE = re.compile(r"\.(bak[^/\\]*|old|disabled)$", re.I)
+NOISE_DASHED_RE = re.compile(r"^(.+)-(backup|deprecated)$", re.I)
 MAX_READ = 256 * 1024
 INDEX_NAME = "SKILLS-INDEX.md"
 INVENTORY_NAME = ".skills-inventory.json"
@@ -225,7 +233,14 @@ def _is_link(entry):
     return False
 
 
-def find_skill_files(top, visited):
+def is_noise_dir(name, siblings=()):
+    if NOISE_DOTTED_RE.search(name):
+        return True
+    m = NOISE_DASHED_RE.match(name)
+    return bool(m) and m.group(1).lower() in {x.lower() for x in siblings}
+
+
+def find_skill_files(top, visited, skipped=None):
     """All SKILL.md under `top`, entering each real dir once.
 
     `top` itself may be a link (that is how shared libraries are wired into
@@ -244,6 +259,7 @@ def find_skill_files(top, visited):
             entries = list(os.scandir(path))
         except OSError:
             continue
+        names_here = [x.name for x in entries]
         for e in entries:
             if e.name in SKIP_DIRS:
                 continue
@@ -251,6 +267,10 @@ def find_skill_files(top, visited):
                 if _is_link(e):
                     continue
                 if e.is_dir():
+                    if is_noise_dir(e.name, names_here):
+                        if skipped is not None:
+                            skipped.append(os.path.abspath(e.path))
+                        continue
                     stack.append((e.path, os.path.join(key, os.path.normcase(e.name))))
                 elif is_skill_file(e.name) and e.is_file():
                     found.append(e.path)
@@ -295,6 +315,7 @@ class Scan:
         self.without = []
         self.linked_duplicates = []
         self.broken_links = []
+        self.skipped_backups = []
         self.repo_count = 0
 
     def repo(self, path, name):
@@ -303,7 +324,7 @@ class Scan:
             self.linked_duplicates.append(os.path.abspath(path))
             return
         self.repo_count += 1
-        files = find_skill_files(path, self.visited)
+        files = find_skill_files(path, self.visited, self.skipped_backups)
         self.skills.extend(s for s in (make_entry(p, path, name) for p in files) if s)
         if not files:
             self.without.append(name)
@@ -321,6 +342,9 @@ class Scan:
         for entry in sorted(entries):
             full = os.path.join(root, entry)
             if entry in SKIP_DIRS:
+                continue
+            if is_noise_dir(entry, entries):
+                self.skipped_backups.append(os.path.abspath(full))
                 continue
             if not os.path.exists(full):
                 # Listed but unreachable: a symlink/junction whose target is gone.
@@ -380,6 +404,7 @@ def build_inventory(roots):
         "repos_without_skill_md": sorted(set(scan.without)),
         "linked_duplicates": scan.linked_duplicates,
         "broken_links": scan.broken_links,
+        "skipped_backups": scan.skipped_backups,
         "skills": skills,
     }
 
@@ -448,6 +473,8 @@ def render_markdown(inv, changes=None):
         out.append("- 没找到 SKILL.md 的文件夹（可能没装好）：%s" % "、".join(inv["repos_without_skill_md"]))
     if inv["broken_links"]:
         out.append("- 断掉的链接（指向的文件夹已不存在）：%s" % "、".join("`%s`" % b for b in inv["broken_links"]))
+    if inv.get("skipped_backups"):
+        out.append("- 跳过的备份或停用文件夹：%s" % "、".join("`%s`" % os.path.basename(b) for b in inv["skipped_backups"][:20]))
     if changes is not None:
         for label, k in (("本次新增", "added"), ("本次移除", "removed"), ("本次内容有变", "changed")):
             names = "、".join(x["name"] for x in changes[k][:20]) or "无"
@@ -473,7 +500,8 @@ def render_markdown(inv, changes=None):
         sub = os.path.dirname(s["relative_path"])
         repo = "%s/%s" % (s["repo"], sub) if sub else s["repo"]
         kw = _cell("、".join(s.get("keywords", [])), 80)
-        out.append("| %s | %s | %s | %s |" % (_cell(s["name"], 60), _cell(repo, 60), cell, kw))
+        name = ("★ " if s.get("favorite") else "") + s["name"]
+        out.append("| %s | %s | %s | %s |" % (_cell(name, 60), _cell(repo, 60), cell, kw))
     out += ["", "## 路径", "", "用到某个技能时，按这里的路径读它的 SKILL.md 全文。", ""]
     out += ["- %s：`%s`" % (s["name"], s["path"]) for s in inv["skills"]]
     out.append("")
@@ -484,7 +512,7 @@ def render_markdown(inv, changes=None):
 
 def render_map(inv, template_text):
     """Fill the skills-map template with a trimmed copy of the inventory."""
-    keep = ("name", "repo", "path", "relative_path", "description", "description_source", "keywords")
+    keep = ("name", "repo", "path", "relative_path", "description", "description_source", "keywords", "favorite")
     data = {
         "generated_at": inv["generated_at"],
         "roots": inv["roots"],
@@ -515,6 +543,240 @@ def write_map(inv, out_dir):
     path = os.path.join(out_dir, MAP_NAME)
     write_text(path, render_map(inv, text))
     return path
+
+
+# ---------------------------------------------------------------- favorites
+
+NOTES_NAME = "SKILLS-NOTES.md"
+_NOTES_HEADING_RE = re.compile(r"^##\s+(.+?)\s*$")
+_FAVORITE_LINE_RE = re.compile(r"^\s*[-*]\s*首选")
+_FAVORITE_OFF_RE = re.compile(r"首选\s*[：:]\s*(否|不)")
+
+
+def load_favorites(out_dir):
+    """Skill names marked as preferred in SKILLS-NOTES.md.
+
+    A skill is preferred when its "## <name>（<source>）" section has a line
+    starting with "- 首选" (not "- 首选：否"), or its heading carries a ★.
+    """
+    path = os.path.join(out_dir, NOTES_NAME)
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return set()
+    favorites, current = set(), None
+    for line in lines:
+        m = _NOTES_HEADING_RE.match(line)
+        if m:
+            title = m.group(1)
+            current = re.split(r"[（(]", title.replace("★", ""), maxsplit=1)[0].strip()
+            if "★" in title and current:
+                favorites.add(current)
+            continue
+        if current and _FAVORITE_LINE_RE.match(line) and not _FAVORITE_OFF_RE.search(line):
+            favorites.add(current)
+    return favorites
+
+
+def mark_favorites(inv, favorites):
+    for s in inv["skills"]:
+        s["favorite"] = s["name"] in favorites
+    return inv
+
+
+# ---------------------------------------------------------------- find
+
+_CJK_RUN_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿]+")
+_LATIN_RE = re.compile(r"[a-z0-9][a-z0-9+#]*")
+# Characters that carry no topic in a request ("帮我做一个……的"); dropped before
+# cutting Chinese into two-character pieces, on both the query and the skills.
+_CJK_FILLER = set("的了吗呢吧啊呀把和与及或在是我你他她它们这那个些帮请给要想让用就都也还很再得地着过更最太一条篇份张段")
+# Real words that contain one of the filler characters above. They are kept
+# whole, or "更新" would shrink to "新" and "备份" to "备" and never match.
+_CJK_WORDS = (
+    "更新", "备份", "本地", "地图", "地址", "了解", "目的", "用户", "使用", "调用", "应用", "用法",
+    "个人", "一键", "统一", "帮助", "申请", "条件", "最近", "最新", "最佳", "现在", "要求", "过滤",
+    "过程", "地区", "张力", "段落", "份额", "还原", "再生", "着色", "获得", "记得", "可以",
+)
+_CJK_WORD_RE = re.compile("(%s)" % "|".join(sorted(_CJK_WORDS, key=len, reverse=True)))
+# Words that mean the same thing to a task. Many skills describe themselves
+# only in English, so a Chinese request needs these to find them, and the
+# other way round. Every word in a group counts as one concept.
+_SYNONYM_GROUPS = (
+    ("ppt", "pptx", "幻灯", "演示", "slides", "slide", "deck", "presentation", "powerpoint", "keynote"),
+    ("视频", "短视", "video", "videos"),
+    ("剪辑", "剪", "edit", "editing", "ffmpeg"),
+    ("抖音", "douyin", "tiktok"),
+    ("小红", "红书", "xiaohongshu", "xhs", "rednote"),
+    ("文案", "copywriting", "copy"),
+    ("标题", "title", "headline"),
+    ("网页", "网站", "web", "website", "landing", "frontend", "html"),
+    ("前端", "frontend"),
+    ("设计", "design"),
+    ("好看", "美观", "审美", "polish", "aesthetic", "taste"),
+    ("表格", "xlsx", "excel", "spreadsheet"),
+    ("文档", "docx", "word", "document"),
+    ("代码", "code"),
+    ("审查", "评审", "review"),
+    ("测试", "test", "testing"),
+    ("调试", "debug", "debugging"),
+    ("图片", "image", "images"),
+    ("海报", "poster"),
+    ("动画", "动效", "animation", "motion"),
+    ("翻译", "translate", "translation"),
+    ("总结", "摘要", "summarize", "summary"),
+    ("调研", "研究", "research"),
+    ("季度", "quarterly"),
+    ("汇报", "报告", "report"),
+)
+_SYNONYMS = {}
+for _group in _SYNONYM_GROUPS:
+    for _word in _group:
+        _SYNONYMS.setdefault(_word, set()).update(_group)
+_LATIN_STOP = {
+    "the", "an", "and", "or", "of", "to", "for", "in", "on", "with", "use", "using", "used",
+    "when", "this", "that", "is", "are", "be", "it", "its", "my", "me", "you", "your", "from",
+    "by", "as", "at", "can", "will", "any", "all", "into", "about", "skill", "skills", "make",
+    "help", "want", "need", "please", "do", "does",
+}
+_FIELD_WEIGHTS = (("name", 3.0), ("kw", 2.5), ("desc", 1.0), ("src", 0.6))
+
+
+def search_tokens(text):
+    """Searchable pieces of a text: English words, and Chinese cut into
+    overlapping two-character pieces ("季度汇报" -> 季度, 度汇, 汇报)."""
+    text = (text or "").lower()
+    tokens = []
+    for w in _LATIN_RE.findall(text):
+        if len(w) >= 2 and w not in _LATIN_STOP:
+            tokens.append(w)
+    for run in _CJK_RUN_RE.findall(text):
+        for k, piece in enumerate(_CJK_WORD_RE.split(run)):
+            if k % 2:                          # a protected word, kept whole
+                tokens.append(piece)
+                continue
+            for part in re.split("[%s]+" % "".join(_CJK_FILLER), piece):
+                if len(part) == 1:
+                    if part in _SYNONYMS:      # a one-character word that means something ("剪")
+                        tokens.append(part)
+                    continue
+                tokens.extend(part[i:i + 2] for i in range(len(part) - 1))
+    return tokens
+
+
+def _skill_fields(s):
+    sub = os.path.dirname(s.get("relative_path") or "")
+    return {
+        "name": search_tokens(s["name"].replace("-", " ").replace("_", " ")),
+        "kw": search_tokens(" ".join(s.get("keywords") or [])),
+        "desc": search_tokens(s.get("description") or ""),
+        "src": search_tokens((s.get("repo") or "").replace("__", " ") + " " + sub.replace("/", " ")),
+    }
+
+
+def _field_matches(q, joined):
+    # Whole piece, or an English word that is the query plus at most two more
+    # letters ("ppt" finds "pptx", "slide" finds "slides"; "art" does not find
+    # "artifact", "web" does not find "webhook").
+    if (" " + q + " ") in joined:
+        return True
+    if not (q.isascii() and len(q) >= 3):
+        return False
+    start = joined.find(" " + q)
+    while start != -1:
+        end = joined.find(" ", start + 1)
+        if end - (start + 1) - len(q) <= 2:
+            return True
+        start = joined.find(" " + q, start + 1)
+    return False
+
+
+def find_skills(inv, query, limit=10, favorites=frozenset()):
+    """Rank skills for a task. A piece that many skills share counts for less,
+    a hit in the name or keywords counts for more than one in the description,
+    and covering more of the request beats repeating one word. A preferred
+    skill gets a boost only when it already matches."""
+    # One concept per request word: the word itself plus its synonyms.
+    concepts, seen = [], set()
+    for t in search_tokens(query):
+        group = frozenset(_SYNONYMS.get(t, {t}))
+        if group not in seen:
+            seen.add(group)
+            concepts.append((t, sorted(group)))
+    if not concepts:
+        return []
+    skills = inv.get("skills") or []
+    docs = []
+    for s in skills:
+        fields = _skill_fields(s)
+        docs.append({k: " " + " ".join(sorted(set(v))) + " " for k, v in fields.items()})
+    n = len(docs)
+    idf = {}
+    for _, variants in concepts:
+        for v in variants:
+            if v not in idf:
+                df = sum(1 for d in docs if any(_field_matches(v, d[f]) for f, _ in _FIELD_WEIGHTS))
+                idf[v] = (math.log((n + 1) / (df + 1)) + 1) if df else 0.0
+    useful = [(t, vs) for t, vs in concepts if any(idf[v] for v in vs)]
+    if not useful:
+        return []
+    results = []
+    for s, d in zip(skills, docs):
+        total, hits = 0.0, []
+        for t, variants in useful:
+            best, word = 0.0, None
+            for v in variants:
+                if not idf[v]:
+                    continue
+                w = max((w for f, w in _FIELD_WEIGHTS if _field_matches(v, d[f])), default=0.0)
+                if w * idf[v] > best:
+                    best, word = w * idf[v], v
+            if best:
+                total += best
+                hits.append(t if word == t else "%s→%s" % (t, word))
+        if not total:
+            continue
+        total *= (len(hits) / len(useful)) ** 0.5
+        if s["name"].lower() == query.strip().lower():
+            total += 10
+        fav = s["name"] in favorites
+        if fav:
+            total *= 1.3
+        results.append((total, s, hits, fav))
+    results.sort(key=lambda r: (-r[0], r[1]["name"].lower()))
+    # Same-name skills (copies in several repos, or variants) take one line:
+    # the best one, plus how many others there are.
+    out, by_name = [], {}
+    for t, s, hits, fav in results:
+        if s["name"] in by_name:
+            by_name[s["name"]]["same_name_others"] += 1
+            continue
+        if len(out) >= limit:
+            continue
+        item = {"score": round(t, 2), "name": s["name"], "repo": s.get("repo"), "path": s.get("path"),
+                "relative_path": s.get("relative_path"), "description": s.get("description") or "",
+                "matched": hits, "favorite": fav, "same_name_others": 0}
+        by_name[s["name"]] = item
+        out.append(item)
+    return out
+
+
+def print_find(query, found, note=""):
+    if note:
+        print(note)
+    if not found:
+        print("“%s”没有找到相关技能。换个说法再试（中英文都可以），或者直接做。" % query)
+        return
+    print("“%s”的候选技能（按相关度排序，前 %d 个）：" % (query, len(found)))
+    for i, r in enumerate(found, 1):
+        sub = os.path.dirname(r.get("relative_path") or "")
+        src = "%s/%s" % (r["repo"], sub) if sub else r["repo"]
+        others = "  （另有 %d 个同名）" % r["same_name_others"] if r.get("same_name_others") else ""
+        print("%2d. %s%s  [%s]%s" % (i, r["name"], "  ★首选" if r["favorite"] else "", src, others))
+        print("    用途：%s" % _cell(r["description"], 120).replace("\\|", "|"))
+        print("    命中：%s" % "、".join(r["matched"]))
+        print("    路径：%s" % r["path"])
 
 
 # ---------------------------------------------------------------- commands
@@ -556,7 +818,29 @@ def main(argv=None):
     ap.add_argument("--only", action="store_true",
                     help="with --write-index/--check: scan exactly the given dirs, without the default and saved ones")
     ap.add_argument("--list-default-roots", action="store_true", help="print the default dirs and whether they exist")
+    ap.add_argument("--find", metavar="TASK",
+                    help="list the skills most related to a task, best first (uses the saved index)")
+    ap.add_argument("--limit", type=int, default=10, help="with --find: how many skills to list (default 10)")
+    ap.add_argument("--json", action="store_true", help="with --find: print JSON instead of text")
     args = ap.parse_args(argv)
+
+    if args.find is not None:
+        note = ""
+        if args.roots:
+            # Dirs given on the command line: search exactly those, not the saved index.
+            inv = build_inventory(args.roots)
+            note = "只在这些目录里找：%s" % "、".join(args.roots)
+        else:
+            inv = load_json(os.path.join(args.out_dir, INVENTORY_NAME))
+            if not inv or not inv.get("skills"):
+                inv = build_inventory(default_roots())
+                note = "还没有索引，这次临时扫描了一遍。运行 --write-index 建好索引后会更快。"
+        found = find_skills(inv, args.find, max(1, args.limit), load_favorites(args.out_dir))
+        if args.json:
+            print(json.dumps(found, ensure_ascii=False, indent=2))
+        else:
+            print_find(args.find, found, note)
+        return 0
 
     if args.list_default_roots:
         for r in default_roots():
@@ -605,6 +889,7 @@ def main(argv=None):
         return 0
 
     if args.write_index:
+        mark_favorites(inv, load_favorites(args.out_dir))
         changes = compare(old, inv) if old else None
         try:
             os.makedirs(args.out_dir, exist_ok=True)
@@ -627,6 +912,9 @@ def main(argv=None):
             print("没找到 SKILL.md 的文件夹：%s" % "、".join(inv["repos_without_skill_md"]))
         for b in inv["broken_links"]:
             print("断掉的链接：%s" % b)
+        if inv["skipped_backups"]:
+            print("跳过了 %d 个备份或停用的文件夹：%s" % (
+                len(inv["skipped_backups"]), "、".join(os.path.basename(b) for b in inv["skipped_backups"][:10])))
         if changes is None:
             print("首次生成。")
         else:

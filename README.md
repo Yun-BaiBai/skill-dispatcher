@@ -107,6 +107,7 @@ git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.clau
 | 看看装了什么 | "我装了哪些技能" / "做 XX 该用哪个技能" |
 | 装了新技能 | "重建技能索引" |
 | 加一个自己的技能文件夹 | "把 D:\我的技能 也加进技能索引" |
+| 以后某类任务优先用某个技能 | "以后做 PPT 优先用 pptx"（会在笔记里标 ★首选） |
 
 ## 手动运行脚本（可选）
 
@@ -117,6 +118,7 @@ cd ~/.claude/skills/skill-dispatcher
 python3 scripts/index_skills.py --list-default-roots          # 看会扫哪些目录
 python3 scripts/index_skills.py --write-index                 # 生成或重建索引和技能地图
 python3 scripts/index_skills.py --check                       # 索引过期了吗（过期时退出码为 1）
+python3 scripts/index_skills.py --find "剪辑视频"               # 按相关度列出候选技能，中英文都行
 python3 scripts/index_skills.py --write-index D:/my-skills    # 加一个自定义目录，以后重建自动带上
 python3 scripts/index_skills.py D:/my-skills                  # 只扫某个目录，输出 JSON
 ```
@@ -129,6 +131,8 @@ python3 scripts/index_skills.py D:/my-skills                  # 只扫某个目�
 - 只跟进技能目录第一层的链接；技能仓库内部的链接一律不跟，免得某个仓库把扫描引到硬盘别处，或把私人文件读进索引。
 - 带 BOM 的 UTF-8、CRLF 换行、隐藏目录都能正确读取。
 - 没写 description 的技能，自动取正文第一段作为说明；作者写的中文名、标签、触发词收进关键词。
+- 名字以 `.bak`、`.old`、`.disabled` 结尾的备份或停用文件夹不收进索引；`xxx-backup`、`xxx-deprecated` 只有在旁边也有 `xxx` 时才算备份（`mysql-backup` 这种正经技能照常收录）。重建时会列出跳过了哪些。
+- `--find` 按相关度排序：中文按两个字一组切开；PPT、视频、剪辑、小红书等常见词有中英对照；很多技能都有的泛词自动降权；技能名和关键词里的命中比说明里的更重。
 - 1600 多个技能、57 个仓库，几秒钟扫完。
 
 ## 常见问题
@@ -159,6 +163,31 @@ Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https:/
 - **不评判技能好坏**：只管"干什么、什么时候用"，好不好用记在实战记录里。
 - **插件自带的技能扫不到**：Claude Code 插件里的技能不在技能文件夹里，但 Claude 本身照样能用。
 
+## 和 agent-token-saver-skill-router 有什么不同
+
+[agent-token-saver-skill-router](https://github.com/Supersynergy/agent-token-saver-skill-router) 也会扫描已装技能、按任务挑技能，常被拿来和分发员比。两者重叠，但要解决的问题不一样：
+
+| | agent-token-saver-skill-router | skill-dispatcher |
+| --- | --- | --- |
+| 要解决的问题 | 技能简介太多，塞满提示词、费 token | 装了的好技能想不起来用 |
+| 谁来挑 | 脚本按关键词打分，直接给出结果 | 脚本 `--find` 排出候选，AI 打开开头再判断 |
+| 默认倾向 | 少选，拿不准就不选 | 可能有用就看一眼，真对口才用 |
+| 中文 | 一整句中文被当成一个词 | 中文两字切分，加常见词中英对照 |
+| 选完之后 | 返回技能名 | 动手前说清分工和缺什么，做完记笔记 |
+| 给人看的 | 命令行输出 | 技能地图网页、没装好的技能提醒 |
+| 平台 | Linux、macOS（Windows 要 WSL） | Windows、macOS、Linux |
+
+我们在同一台电脑的技能库上，用同样的任务分别问两者（它关闭了使用记录；两者默认扫描的目录略有不同，它扫到 170 个技能，分发员扫到 139 个，`pptx`、`slides`、`design-taste-frontend` 两边都有）：
+
+| 任务 | agent-token-saver-skill-router | skill-dispatcher `--find` 第一名 |
+| --- | --- | --- |
+| 帮我做一个季度汇报的PPT | 不需要技能 | `pptx` |
+| pptx slides presentation | 不需要技能 | `pptx` |
+| 把这个网页设计得更好看 | 不需要技能 | `design-taste-frontend` |
+| make a quarterly review PowerPoint deck | `receiving-code-review` | `pptx` |
+
+它也有我们借鉴过来的好做法：很多技能共有的泛词自动降权、首选技能在拿不准时优先、跳过备份和停用的技能文件夹。它独有、我们没做的：在 Hermes 等工具里于 AI 开口前自动选技能、自动记录使用情况并据此调整排序、省 token 测算。
+
 ## 文件结构
 
 ```text
@@ -174,6 +203,13 @@ skill-dispatcher/
 ```
 
 ## 更新记录
+
+- **v0.3.0（2026-12-09）**：借鉴 agent-token-saver-skill-router 的几个好做法
+  - 新增 `--find`：按相关度列出候选技能。中文两字切分，常见交付物和平台有中英对照，泛词自动降权，同名技能合并成一行。
+  - 首选技能：用户说"以后 XX 优先用这个"时，在 `SKILLS-NOTES.md` 里标 `- 首选`；拿不准时优先，不对口不硬塞。索引、技能地图、`--find` 里显示 ★首选。
+  - 跳过 `.bak`、`.old`、`.disabled` 结尾的备份和停用文件夹；`-backup`、`-deprecated` 只在原名文件夹也在时才跳过。重建时列出跳过了哪些。
+  - `--find` 带目录参数时只在这些目录里找；"更新、备份、地图"等常用词整体保留，不被拆开。
+  - README 新增一节"和 agent-token-saver-skill-router 有什么不同"，附同一批任务的实测对比。
 
 - **v0.2.1（2026-12-07）**：安全修复（用 security-audit 技能审查后）
   - 技能说明里出现 `<!--<script>` 时，技能地图会整页失效；现在数据里的 `<` 全部转义。

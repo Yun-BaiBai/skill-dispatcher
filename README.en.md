@@ -91,11 +91,18 @@ Use `python` or `py` instead of `python3` on Windows.
 python3 scripts/index_skills.py --list-default-roots          # which folders get scanned
 python3 scripts/index_skills.py --write-index                 # build or rebuild the index and the map
 python3 scripts/index_skills.py --check                       # is the index out of date? (exit code 1 if so)
+python3 scripts/index_skills.py --find "edit a video"         # the skills most related to a task, best first
 python3 scripts/index_skills.py --write-index ~/my-skills     # add a custom folder; later rebuilds keep it
 python3 scripts/index_skills.py ~/my-skills                   # scan one folder, print JSON
 ```
 
 The script only reads your skills and never changes a skill's files. It follows links only at the top level of a skills dir, never inside a skill repo, so a repo cannot steer the scan elsewhere on the disk or pull a private file into the index. The only files it writes are `SKILLS-INDEX.md`, `SKILLS-MAP.html` and `.skills-inventory.json` in its own folder, and only with `--write-index`.
+
+## How is this different from agent-token-saver-skill-router?
+
+[agent-token-saver-skill-router](https://github.com/Supersynergy/agent-token-saver-skill-router) also indexes installed skills and routes tasks to them, but it aims to cut prompt tokens: a script scores skills by keyword and returns zero or one by default. Skill Dispatcher aims to get forgotten skills used: `--find` ranks candidates, then the agent reads the top of each and decides, announces the plan and logs notes. Its scorer treats a whole Chinese sentence as one word; ours cuts Chinese into two-character pieces and maps common words across languages. On the same computer's skill library (it scanned 170 skills, the dispatcher 139; `pptx` was in both), for "make a quarterly review PowerPoint deck" it picked `receiving-code-review`, while `--find` ranked `pptx` first; for the same request in Chinese it picked nothing.
+
+We borrowed three of its good ideas in v0.3.0: down-weighting words that many skills share, preferred skills that win close calls, and skipping backup or disabled skill folders.
 
 ## Limits
 
