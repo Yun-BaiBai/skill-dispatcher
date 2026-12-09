@@ -463,6 +463,8 @@ def render_markdown(inv, changes=None):
         "- 技能总数：%d（来自 %d 个文件夹，其中子技能 %d 个）"
         % (inv["total_skills"], inv["total_repos"], inv["sub_skills"]),
     ]
+    if inv.get("usage"):
+        out.append("- 使用次数：来自本机 %d 段对话记录，表示有几段对话用过这个技能（只是参考，没用过不等于没用）" % inv["usage"]["sessions"])
     if inv["merged_copies"]:
         out.append("- 内容完全相同的重复拷贝：%d 份，已合并（同一个技能在仓库里放了好几处）" % inv["merged_copies"])
     if inv["without_description"]:
@@ -487,8 +489,8 @@ def render_markdown(inv, changes=None):
         "",
         "用途栏是技能作者自己写的说明原文；标 *正文* 的取自 SKILL.md 正文第一段。关键词取自作者写的中文名、标签和触发词（没有就空着）。",
         "",
-        "| 技能 | 来源 | 用途 | 关键词 |",
-        "| --- | --- | --- | --- |",
+        "| 技能 | 来源 | 用途 | 关键词 | 用过 |",
+        "| --- | --- | --- | --- | --- |",
     ]
     for s in inv["skills"]:
         if s["description_source"] == "none":
@@ -501,7 +503,8 @@ def render_markdown(inv, changes=None):
         repo = "%s/%s" % (s["repo"], sub) if sub else s["repo"]
         kw = _cell("、".join(s.get("keywords", [])), 80)
         name = ("★ " if s.get("favorite") else "") + s["name"]
-        out.append("| %s | %s | %s | %s |" % (_cell(name, 60), _cell(repo, 60), cell, kw))
+        used = ("%d 次" % s["used"]) if s.get("used") else ""
+        out.append("| %s | %s | %s | %s | %s |" % (_cell(name, 60), _cell(repo, 60), cell, kw, used))
     out += ["", "## 路径", "", "用到某个技能时，按这里的路径读它的 SKILL.md 全文。", ""]
     out += ["- %s：`%s`" % (s["name"], s["path"]) for s in inv["skills"]]
     out.append("")
@@ -512,13 +515,15 @@ def render_markdown(inv, changes=None):
 
 def render_map(inv, template_text):
     """Fill the skills-map template with a trimmed copy of the inventory."""
-    keep = ("name", "repo", "path", "relative_path", "description", "description_source", "keywords", "favorite")
+    keep = ("name", "repo", "path", "relative_path", "description", "description_source", "keywords", "favorite",
+            "used", "last_used", "is_sub_skill")
     data = {
         "generated_at": inv["generated_at"],
         "roots": inv["roots"],
         "duplicate_names": inv["duplicate_names"],
         "repos_without_skill_md": inv["repos_without_skill_md"],
         "broken_links": inv["broken_links"],
+        "usage": inv.get("usage"),
         "skills": [dict({k: s.get(k) for k in keep}, copies=len(s.get("copies", []))) for s in inv["skills"]],
     }
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -543,6 +548,133 @@ def write_map(inv, out_dir):
     path = os.path.join(out_dir, MAP_NAME)
     write_text(path, render_map(inv, text))
     return path
+
+
+# ---------------------------------------------------------------- usage
+
+USAGE_CACHE_NAME = ".skills-usage-cache.json"
+# Claude Code records every skill call: "name":"Skill","input":{"skill":"pptx"}
+_SKILL_CALL_RE = re.compile(r'"name":"Skill","input":\{"skill":"([^"]{1,120})"')
+# Any agent: a path ending in skills/<folder>/SKILL.md (JSON doubles backslashes).
+_SKILL_PATH_RE = re.compile(r'skills[\\/]+([^\\/"\s]{1,80})[\\/]+SKILL\.md', re.I)
+_CLAUDE_READ = '"name":"Read","input":{"file_path":'
+
+
+def usage_log_files():
+    """Session logs of the agents on this machine, as (tool, path).
+
+    Honors CLAUDE_CONFIG_DIR and CODEX_HOME, so a moved config folder is not
+    silently skipped. Only file paths are listed here; nothing is read yet."""
+    home = os.path.expanduser("~")
+    bases = []
+    for env, default, tool, sub in (
+        ("CLAUDE_CONFIG_DIR", os.path.join(home, ".claude"), "Claude Code", "projects"),
+        ("CODEX_HOME", os.path.join(home, ".codex"), "Codex", "sessions"),
+    ):
+        for base in (os.environ.get(env), default):
+            if base:
+                bases.append((tool, os.path.join(base, sub)))
+    bases.append(("Antigravity", os.path.join(home, ".gemini", "antigravity", "brain")))
+    seen, out = set(), []
+    for tool, base in bases:
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _dirs, files in os.walk(base):
+            for fn in files:
+                if fn.endswith(".jsonl"):
+                    p = os.path.join(dirpath, fn)
+                    key = real(p)
+                    if key not in seen:
+                        seen.add(key)
+                        out.append((tool, p))
+    return sorted(out)
+
+
+def skills_used_in_log(tool, path):
+    """Skill names this session actually used.
+
+    Claude Code: a Skill call, or a Read of a whole SKILL.md (a read with a
+    line limit is the dispatcher peeking at a candidate, not a use). Other
+    agents have no skill call record, so a line that names one to three
+    SKILL.md paths counts (a longer list is a catalog, not a use). Only the
+    names are kept; nothing else from the log leaves this function."""
+    used = set()
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "SKILL.md" not in line and '"Skill"' not in line:
+                    continue
+                if tool == "Claude Code":
+                    for m in _SKILL_CALL_RE.finditer(line):
+                        used.add(m.group(1).split(":")[-1])
+                    if _CLAUDE_READ not in line or '"limit":' in line or '"offset":' in line:
+                        continue
+                hits = {m.group(1) for m in _SKILL_PATH_RE.finditer(line)}
+                if 1 <= len(hits) <= 3:
+                    used.update(hits)
+    except OSError:
+        pass
+    return used
+
+
+def scan_usage(cache_dir):
+    """Per-skill count of sessions that used it, and the last time.
+
+    Results per log file are cached by size and modification time in
+    `.skills-usage-cache.json`, so a rebuild only reads new or grown logs.
+    The cache holds log paths and skill names only, never log text."""
+    cache_path = os.path.join(cache_dir, USAGE_CACHE_NAME)
+    cache = load_json(cache_path) or {}
+    files = cache.get("files") if isinstance(cache.get("files"), dict) else {}
+    fresh, sessions = {}, {}
+    for tool, path in usage_log_files():
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        # The cache key is a hash of the log path: a shared or zipped skill
+        # folder must not carry the user's project folder names.
+        key = hashlib.sha256(os.path.normcase(path).encode("utf-8")).hexdigest()[:24]
+        rec = files.get(key)
+        if isinstance(rec, dict) and rec.get("mtime") == st.st_mtime and rec.get("size") == st.st_size:
+            names = rec.get("skills") or []
+        else:
+            names = sorted(skills_used_in_log(tool, path))
+        fresh[key] = {"mtime": st.st_mtime, "size": st.st_size, "skills": names}
+        # A Claude subagent log (<session>/subagents/x.jsonl) belongs to its
+        # parent conversation; count the conversation once.
+        parts = os.path.normcase(path).split(os.sep)
+        if "subagents" in parts:
+            session = os.sep.join(parts[:parts.index("subagents")])
+        else:
+            session = os.path.splitext(os.path.normcase(path))[0]   # <id>.jsonl and <id>/subagents/ match
+        rec = sessions.setdefault((tool, session), {"names": set(), "mtime": 0})
+        rec["names"].update(names)
+        rec["mtime"] = max(rec["mtime"], st.st_mtime)
+    counts, last, tools = {}, {}, {}
+    for (tool, _session), rec in sessions.items():
+        tools[tool] = tools.get(tool, 0) + 1
+        for n in rec["names"]:
+            counts[n] = counts.get(n, 0) + 1
+            last[n] = max(last.get(n, 0), rec["mtime"])
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        write_text(cache_path, json.dumps({"files": fresh}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass                              # no cache: the next rebuild just reads the logs again
+    return {"sessions": sum(tools.values()), "by_tool": tools, "counts": counts, "last": last}
+
+
+def attach_usage(inv, usage):
+    """Put each skill's use count on it (matched by name, or by its folder name)."""
+    counts, last = usage["counts"], usage["last"]
+    for s in inv["skills"]:
+        folder = os.path.basename(os.path.dirname(s["path"]))
+        key = s["name"] if s["name"] in counts else (folder if folder in counts else None)
+        s["used"] = counts.get(key, 0) if key else 0
+        s["last_used"] = (datetime.date.fromtimestamp(last[key]).isoformat() if key and key in last else "")
+    inv["usage"] = {"sessions": usage["sessions"], "by_tool": usage["by_tool"]}
+    return inv
 
 
 # ---------------------------------------------------------------- favorites
@@ -743,6 +875,10 @@ def find_skills(inv, query, limit=10, favorites=frozenset()):
         fav = s["name"] in favorites
         if fav:
             total *= 1.3
+        if s.get("used"):
+            # Used before: a nudge for close calls, capped at +20%. It never makes
+            # an unrelated skill relevant, because only matched skills get here.
+            total *= 1 + min(0.2, 0.05 * math.log2(1 + s["used"]))
         results.append((total, s, hits, fav))
     results.sort(key=lambda r: (-r[0], r[1]["name"].lower()))
     # Same-name skills (copies in several repos, or variants) take one line:
@@ -756,7 +892,8 @@ def find_skills(inv, query, limit=10, favorites=frozenset()):
             continue
         item = {"score": round(t, 2), "name": s["name"], "repo": s.get("repo"), "path": s.get("path"),
                 "relative_path": s.get("relative_path"), "description": s.get("description") or "",
-                "matched": hits, "favorite": fav, "same_name_others": 0}
+                "matched": hits, "favorite": fav, "same_name_others": 0,
+                "used": s.get("used", 0), "last_used": s.get("last_used", "")}
         by_name[s["name"]] = item
         out.append(item)
     return out
@@ -775,8 +912,133 @@ def print_find(query, found, note=""):
         others = "  （另有 %d 个同名）" % r["same_name_others"] if r.get("same_name_others") else ""
         print("%2d. %s%s  [%s]%s" % (i, r["name"], "  ★首选" if r["favorite"] else "", src, others))
         print("    用途：%s" % _cell(r["description"], 120).replace("\\|", "|"))
-        print("    命中：%s" % "、".join(r["matched"]))
+        print("    命中：%s%s" % ("、".join(r["matched"]),
+                                 "；用过 %d 次，最近 %s" % (r["used"], r["last_used"]) if r.get("used") else ""))
         print("    路径：%s" % r["path"])
+
+
+# ---------------------------------------------------------------- search online
+
+SKILLS_SH_API = "https://skills.sh/api/search"
+
+
+def _online_concepts(keywords):
+    """(search word, all English forms) per concept. skills.sh is mostly
+    English, so a Chinese word is searched by the first English word of its
+    synonym group; a Chinese word without one is left out (the agent is
+    asked to pass English keywords)."""
+    concepts, seen = [], set()
+    for t in search_tokens(keywords):
+        group = _SYNONYMS.get(t)
+        forms = sorted(w for w in group if w.isascii()) if group else []
+        if t.isascii():
+            word = t
+            forms = sorted(set(forms) | {t})
+        elif forms:
+            word = next(w for w in next(g for g in _SYNONYM_GROUPS if t in g) if w.isascii())
+        else:
+            # A Chinese piece with no English word: it may be half of two words
+            # ("度汇" in 季度汇报), and the catalog is English. Skip it; the agent
+            # is asked to pass English keywords for exactly this reason.
+            continue
+        if word not in seen:
+            seen.add(word)
+            concepts.append((word, forms))
+    return concepts
+
+
+def online_queries(keywords):
+    """What to send to skills.sh: the whole request as one phrase first, then
+    each concept on its own."""
+    words = [w for w, _ in _online_concepts(keywords)]
+    queries = ([" ".join(words)] if len(words) > 1 else []) + words
+    return list(dict.fromkeys(queries))[:4]
+
+
+def _name_matches(name, forms):
+    name = name.lower()
+    return any(f in name for f in forms if len(f) >= 3 or not f.isascii())
+
+
+def search_online(keywords, limit=8, installed=frozenset(), fetch=None):
+    """Candidates from skills.sh, most installed first. Sends only the
+    keywords; nothing about the user, the task or the local skills."""
+    import urllib.parse
+    import urllib.request
+
+    def default_fetch(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "skill-dispatcher"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    fetch = fetch or default_fetch
+    found, errors = {}, []
+    all_forms = [f for _, forms in _online_concepts(keywords) for f in forms]
+    if not all_forms:
+        return [], [NEED_ENGLISH]       # nothing searchable; do not send anything
+    for q in online_queries(keywords):
+        url = "%s?%s" % (SKILLS_SH_API, urllib.parse.urlencode({"q": q, "limit": 20}))
+        try:
+            data = fetch(url)
+        except Exception as exc:          # network, HTTP or JSON error
+            errors.append("%s: %s" % (q, exc))
+            continue
+        for item in (data or {}).get("skills") or []:
+            source, skill_id = item.get("source") or "", item.get("skillId") or item.get("name") or ""
+            if not source or not skill_id:
+                continue
+            # skills.sh returns no description, and its fuzzy search falls back
+            # to popular skills; keep only skills whose name carries a request word.
+            if not _name_matches("%s %s" % (item.get("name") or "", skill_id), all_forms):
+                continue
+            key = "%s@%s" % (source, skill_id)
+            rec = found.setdefault(key, {
+                "name": item.get("name") or skill_id, "source": source, "skill_id": skill_id,
+                "installs": int(item.get("installs") or 0), "matched_queries": [],
+                "url": "https://skills.sh/%s/%s" % (source, skill_id),
+                "install": "npx skills add %s -g -y" % key,
+                "installed_same_name": (item.get("name") or skill_id) in installed,
+            })
+            rec["matched_queries"].append(q)
+    ranked = sorted(found.values(), key=lambda r: (-len(r["matched_queries"]), -r["installs"], r["name"]))
+    # Popular skills are copied into many repos; show each name once, from its
+    # most installed source, and say how many other sources carry it.
+    out, by_name = [], {}
+    for r in ranked:
+        best = by_name.get(r["name"])
+        if best is not None:
+            best["other_sources"] += 1
+            continue
+        if len(out) < limit:
+            r["other_sources"] = 0
+            by_name[r["name"]] = r
+            out.append(r)
+    return out, errors
+
+
+NEED_ENGLISH = "need-english-keywords"
+
+
+def print_online(keywords, found, errors):
+    if errors == [NEED_ENGLISH]:
+        print("“%s”里没有能拿去 skills.sh 搜的英文词（那里的技能几乎都是英文）。" % keywords)
+        print("请换成 2 到 4 个英文关键词再搜，比如：--search-online \"remove image background\"")
+        return
+    if errors and not found:
+        print("没连上 skills.sh，这次搜不了：%s" % "；".join(errors[:2]))
+        print("可以稍后再试，或者让用户用 npx skills find <关键词> 自己搜。")
+        return
+    if not found:
+        print("skills.sh 上没有找到和“%s”相关的技能。" % keywords)
+        return
+    print("skills.sh 上可能补上“%s”这个空缺的技能（按相关度和安装量排序）：" % keywords)
+    for i, r in enumerate(found, 1):
+        same = "  （本机已有同名技能）" if r["installed_same_name"] else ""
+        others = "，另有 %d 个仓库收录同名技能" % r["other_sources"] if r.get("other_sources") else ""
+        print("%2d. %s  来自 %s，%d 次安装%s%s" % (i, r["name"], r["source"], r["installs"], others, same))
+        print("    详情：%s" % r["url"])
+        print("    安装：%s" % r["install"])
+    print("以上都还没有安装。装哪个由用户决定；装之前先读它的 SKILL.md，看清有没有脚本、会不会联网或执行命令。")
 
 
 # ---------------------------------------------------------------- commands
@@ -821,8 +1083,23 @@ def main(argv=None):
     ap.add_argument("--find", metavar="TASK",
                     help="list the skills most related to a task, best first (uses the saved index)")
     ap.add_argument("--limit", type=int, default=10, help="with --find: how many skills to list (default 10)")
-    ap.add_argument("--json", action="store_true", help="with --find: print JSON instead of text")
+    ap.add_argument("--json", action="store_true", help="with --find / --search-online: print JSON instead of text")
+    ap.add_argument("--no-usage", action="store_true",
+                    help="with --write-index: do not count skill use from local session logs "
+                         "(also off when SKILL_DISPATCHER_USAGE=0)")
+    ap.add_argument("--search-online", metavar="KEYWORDS",
+                    help="search skills.sh for installable skills that fill a gap; prints candidates, installs nothing")
     args = ap.parse_args(argv)
+
+    if args.search_online is not None:
+        inv = load_json(os.path.join(args.out_dir, INVENTORY_NAME)) or {}
+        installed = {s["name"] for s in inv.get("skills") or []}
+        found, errors = search_online(args.search_online, max(1, args.limit), installed)
+        if args.json:
+            print(json.dumps({"results": found, "errors": errors}, ensure_ascii=False, indent=2))
+        else:
+            print_online(args.search_online, found, errors)
+        return 0 if found or not errors or errors == [NEED_ENGLISH] else 2
 
     if args.find is not None:
         note = ""
@@ -890,6 +1167,14 @@ def main(argv=None):
 
     if args.write_index:
         mark_favorites(inv, load_favorites(args.out_dir))
+        count_usage = not args.no_usage and os.environ.get("SKILL_DISPATCHER_USAGE", "1").strip().lower() not in (
+            "0", "false", "no", "off")
+        if count_usage:
+            try:
+                os.makedirs(args.out_dir, exist_ok=True)
+            except OSError:
+                pass
+            attach_usage(inv, scan_usage(args.out_dir))
         changes = compare(old, inv) if old else None
         try:
             os.makedirs(args.out_dir, exist_ok=True)
@@ -912,6 +1197,12 @@ def main(argv=None):
             print("没找到 SKILL.md 的文件夹：%s" % "、".join(inv["repos_without_skill_md"]))
         for b in inv["broken_links"]:
             print("断掉的链接：%s" % b)
+        if inv.get("usage"):
+            u = inv["usage"]
+            used = sum(1 for s in inv["skills"] if s.get("used"))
+            print("使用次数：读了本机 %d 段对话记录（%s），%d 个技能用过，只记次数和日期，不存对话内容。" % (
+                u["sessions"], "、".join("%s %d" % kv for kv in sorted(u["by_tool"].items())) or "没有找到对话记录",
+                used))
         if inv["skipped_backups"]:
             print("跳过了 %d 个备份或停用的文件夹：%s" % (
                 len(inv["skipped_backups"]), "、".join(os.path.basename(b) for b in inv["skipped_backups"][:10])))

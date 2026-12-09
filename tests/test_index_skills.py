@@ -295,6 +295,130 @@ class NoiseAndFavoriteTests(Base):
         self.assertEqual(ix.load_favorites(self.p("nowhere")), set())
 
 
+class UsageTests(Base):
+    def log(self, *parts, lines):
+        write(self.p(*parts), "\n".join(lines) + "\n")
+        return self.p(*parts)
+
+    def test_claude_calls_and_whole_reads_count_but_peeks_and_catalogs_do_not(self):
+        path = self.log("claude", "projects", "p", "s1.jsonl", lines=[
+            '{"type":"tool_use","name":"Skill","input":{"skill":"pptx"}}',
+            '{"type":"tool_use","name":"Skill","input":{"skill":"anthropic-skills:xlsx"}}',
+            '{"name":"Read","input":{"file_path":"D:\\\\lib\\\\skills\\\\impeccable\\\\SKILL.md"}}',
+            '{"name":"Read","input":{"file_path":"D:\\\\lib\\\\skills\\\\hallmark\\\\SKILL.md","limit":60}}',
+            '{"name":"Read","input":{"file_path":"D:\\\\lib\\\\skills\\\\gsap\\\\SKILL.md","offset":40}}',
+            '{"text":"skills/a/SKILL.md skills/b/SKILL.md skills/c/SKILL.md skills/d/SKILL.md"}',
+            '{"text":"no skill here"}',
+        ])
+        self.assertEqual(ix.skills_used_in_log("Claude Code", path), {"pptx", "xlsx", "impeccable"})
+
+    def test_other_agents_count_a_few_paths_per_line(self):
+        path = self.log("codex", "sessions", "s.jsonl", lines=[
+            '{"cmd":"cat ~/.agents/skills/video-edit/SKILL.md"}',
+            '{"out":"skills/a/SKILL.md skills/b/SKILL.md skills/c/SKILL.md skills/d/SKILL.md"}',
+        ])
+        self.assertEqual(ix.skills_used_in_log("Codex", path), {"video-edit"})
+
+    def test_scan_counts_sessions_honors_config_dir_and_caches(self):
+        cfg = self.p("moved-claude-config")
+        self.log("moved-claude-config", "projects", "p", "a.jsonl",
+                 lines=['{"name":"Skill","input":{"skill":"pptx"}}'])
+        self.log("moved-claude-config", "projects", "p", "b.jsonl",
+                 lines=['{"name":"Skill","input":{"skill":"pptx"}}', '{"name":"Skill","input":{"skill":"pdf"}}'])
+        # A subagent of session b used pdf too: still one conversation.
+        self.log("moved-claude-config", "projects", "p", "b", "subagents", "agent-1.jsonl",
+                 lines=['{"name":"Skill","input":{"skill":"pdf"}}'])
+        env = {"CLAUDE_CONFIG_DIR": cfg, "CODEX_HOME": self.p("no-codex"), "HOME": self.p("home"),
+               "USERPROFILE": self.p("home")}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            usage = ix.scan_usage(self.p("out"))
+            self.assertEqual(usage["counts"], {"pptx": 2, "pdf": 1})
+            self.assertEqual(usage["by_tool"], {"Claude Code": 2})   # a, and b with its subagent
+            cache_text = read(self.p("out", ix.USAGE_CACHE_NAME))
+            self.assertNotIn("Skill", cache_text)              # names only, no log text
+            self.assertNotIn("moved-claude-config", cache_text)  # no readable log paths
+            self.assertEqual(ix.scan_usage(self.p("out"))["counts"], {"pptx": 2, "pdf": 1})
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    def test_attach_usage_matches_name_or_folder(self):
+        inv = {"skills": [
+            {"name": "pptx", "path": "/lib/pptx/SKILL.md"},
+            {"name": "taste-skill-v2", "path": "/lib/design-taste-frontend/SKILL.md"},
+            {"name": "never", "path": "/lib/never/SKILL.md"},
+        ]}
+        usage = {"sessions": 3, "by_tool": {"Codex": 3}, "counts": {"pptx": 2, "design-taste-frontend": 1},
+                 "last": {"pptx": 1765000000, "design-taste-frontend": 1765000000}}
+        ix.attach_usage(inv, usage)
+        self.assertEqual([s["used"] for s in inv["skills"]], [2, 1, 0])
+        self.assertTrue(inv["skills"][0]["last_used"].startswith("20"))
+
+    def test_use_count_only_nudges_matched_skills(self):
+        inv = {"skills": [
+            dict(name="deck-a", description="Make slides.", used=0, keywords=[], repo="r", relative_path="a/SKILL.md", path="/a"),
+            dict(name="deck-b", description="Make slides.", used=8, keywords=[], repo="r", relative_path="b/SKILL.md", path="/b"),
+            dict(name="weather", description="Forecast.", used=99, keywords=[], repo="r", relative_path="w/SKILL.md", path="/w"),
+        ]}
+        found = ix.find_skills(inv, "slides")
+        self.assertEqual([r["name"] for r in found], ["deck-b", "deck-a"])
+        self.assertLessEqual(found[0]["score"] / found[1]["score"], 1.2 + 1e-9)
+
+
+class SearchOnlineTests(unittest.TestCase):
+    def test_queries_use_english_words(self):
+        self.assertEqual(ix.online_queries("季度汇报 PPT"), ["ppt quarterly report", "ppt", "quarterly", "report"])
+        self.assertEqual(ix.online_queries("remove image background")[0], "remove image background")
+
+    def test_results_filtered_deduped_and_marked(self):
+        pages = {
+            "xiaohongshu copywriting": {"skills": [
+                {"source": "a/xhs", "skillId": "xiaohongshu", "name": "xiaohongshu", "installs": 10},
+                {"source": "pop/all", "skillId": "code-review", "name": "code-review", "installs": 999999},
+            ]},
+            "xiaohongshu": {"skills": [
+                {"source": "a/xhs", "skillId": "xiaohongshu", "name": "xiaohongshu", "installs": 10},
+                {"source": "b/fork", "skillId": "xiaohongshu", "name": "xiaohongshu", "installs": 3},
+            ]},
+            "copywriting": {"skills": [
+                {"source": "c/mk", "skillId": "copywriting", "name": "copywriting", "installs": 500},
+            ]},
+        }
+        sent = []
+
+        def fake_fetch(url):
+            import urllib.parse
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["q"][0]
+            sent.append(q)
+            return pages.get(q, {"skills": []})
+
+        found, errors = ix.search_online("xiaohongshu copywriting", installed={"copywriting"}, fetch=fake_fetch)
+        self.assertEqual(errors, [])
+        self.assertEqual([r["name"] for r in found], ["xiaohongshu", "copywriting"])
+        self.assertEqual(found[0]["install"], "npx skills add a/xhs@xiaohongshu -g -y")
+        self.assertEqual(found[0]["other_sources"], 1)
+        self.assertTrue(found[1]["installed_same_name"])
+        self.assertTrue(all("code-review" not in r["name"] for r in found))
+        self.assertTrue(all(set(q.split()) <= {"xiaohongshu", "copywriting"} for q in sent))
+
+    def test_chinese_only_request_asks_for_english_and_sends_nothing(self):
+        sent = []
+        found, errors = ix.search_online("给照片去背景", fetch=lambda url: sent.append(url) or {"skills": []})
+        self.assertEqual((found, errors, sent), ([], [ix.NEED_ENGLISH], []))
+
+    def test_network_failure_is_reported(self):
+        def broken(url):
+            raise OSError("offline")
+        found, errors = ix.search_online("ppt", fetch=broken)
+        self.assertEqual(found, [])
+        self.assertTrue(errors)
+
+
 class FindTests(unittest.TestCase):
     def inv(self, *skills):
         return {"skills": [dict({"repo": "r", "relative_path": n + "/SKILL.md", "path": "/s/" + n,
@@ -366,9 +490,16 @@ class CommandTests(Base):
         # Keep the real ~/.claude/skills etc. of the machine running the tests out of scope.
         self._default_roots = ix.default_roots
         ix.default_roots = lambda: []
+        # Never read the real session logs of the machine running the tests.
+        self._usage_env = os.environ.get("SKILL_DISPATCHER_USAGE")
+        os.environ["SKILL_DISPATCHER_USAGE"] = "0"
 
     def tearDown(self):
         ix.default_roots = self._default_roots
+        if self._usage_env is None:
+            os.environ.pop("SKILL_DISPATCHER_USAGE", None)
+        else:
+            os.environ["SKILL_DISPATCHER_USAGE"] = self._usage_env
         super().tearDown()
 
     def run_main(self, *args):

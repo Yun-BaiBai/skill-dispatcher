@@ -6,3 +6,6 @@
 
 __pycache__/
 *.pyc
+
+# Local skill-use counts (log paths and skill names only)
+/.skills-usage-cache.json

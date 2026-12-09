@@ -108,6 +108,7 @@ git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.clau
 | 装了新技能 | "重建技能索引" |
 | 加一个自己的技能文件夹 | "把 D:\我的技能 也加进技能索引" |
 | 以后某类任务优先用某个技能 | "以后做 PPT 优先用 pptx"（会在笔记里标 ★首选） |
+| 库里没有合适的技能 | AI 会先把活做完，再去 skills.sh 找能补上的技能列给你，装不装你定 |
 
 ## 手动运行脚本（可选）
 
@@ -119,6 +120,8 @@ python3 scripts/index_skills.py --list-default-roots          # 看会扫哪些�
 python3 scripts/index_skills.py --write-index                 # 生成或重建索引和技能地图
 python3 scripts/index_skills.py --check                       # 索引过期了吗（过期时退出码为 1）
 python3 scripts/index_skills.py --find "剪辑视频"               # 按相关度列出候选技能，中英文都行
+python3 scripts/index_skills.py --search-online "remove image background"   # 去 skills.sh 找本机没有的技能（只列出，不安装）
+python3 scripts/index_skills.py --write-index --no-usage      # 重建索引，但不统计使用次数
 python3 scripts/index_skills.py --write-index D:/my-skills    # 加一个自定义目录，以后重建自动带上
 python3 scripts/index_skills.py D:/my-skills                  # 只扫某个目录，输出 JSON
 ```
@@ -133,6 +136,8 @@ python3 scripts/index_skills.py D:/my-skills                  # 只扫某个目�
 - 没写 description 的技能，自动取正文第一段作为说明；作者写的中文名、标签、触发词收进关键词。
 - 名字以 `.bak`、`.old`、`.disabled` 结尾的备份或停用文件夹不收进索引；`xxx-backup`、`xxx-deprecated` 只有在旁边也有 `xxx` 时才算备份（`mysql-backup` 这种正经技能照常收录）。重建时会列出跳过了哪些。
 - `--find` 按相关度排序：中文按两个字一组切开；PPT、视频、剪辑、小红书等常见词有中英对照；很多技能都有的泛词自动降权；技能名和关键词里的命中比说明里的更重。
+- **使用次数**：重建索引时读本机 Claude Code、Codex、Antigravity 的对话记录，统计每个技能在几段对话里用过。认 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`，长对话照样读完；只看了开头的不算用过；子代理的记录算在所属对话里。只记次数和日期，不存对话内容；缓存用哈希当文件名，不留项目路径。不想统计就加 `--no-usage`。
+- **子技能**：一个仓库里嵌着的技能，AI 工具不会自动加载，技能地图里会标"子技能，按路径读"，分发员用到时按路径读它的 SKILL.md。
 - 1600 多个技能、57 个仓库，几秒钟扫完。
 
 ## 常见问题
@@ -153,7 +158,10 @@ Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https:/
 建索引由脚本完成，不花 token。每个任务只搜几行索引、读几个候选的开头，实测一个任务多读 6 到 9 KB 文字。
 
 **它会帮我装新技能吗？**
-不会。它只管已经装好的技能。库里没有合适的，它会直接告诉你缺什么。
+不会擅自装。库里没有合适的技能时，它会先把活做完，再去 skills.sh 搜能补上的技能，把名字、来源、安装量和详情链接列给你。你说装哪个，它先读那个技能的说明和脚本，告诉你会不会联网、运行命令，你确认后才装。搜索时只发送几个英文关键词，不发送你的原话和文件。
+
+**使用次数会上传吗？**
+不会。统计在本机完成，只记"哪个技能在几段对话里用过、最近哪天"，不读取也不保存对话内容。
 
 ## 局限
 
@@ -188,6 +196,21 @@ Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https:/
 
 它也有我们借鉴过来的好做法：很多技能共有的泛词自动降权、首选技能在拿不准时优先、跳过备份和停用的技能文件夹。它独有、我们没做的：在 Hermes 等工具里于 AI 开口前自动选技能、自动记录使用情况并据此调整排序、省 token 测算。
 
+## 和鲸言 Skill 管家有什么不同
+
+[鲸言 Skill 管家](https://github.com/polkmn0704/jingyan-skill-manager) 也会盘点本机技能，常被拿来比较。它是**给人用的管理面板**，分发员是**让 AI 干活前挑对技能的流程**，两者可以一起用：
+
+| | 鲸言 Skill 管家 | skill-dispatcher |
+| --- | --- | --- |
+| 给谁用 | 人：打开网页看、点、整理 | AI：每次拿不准用哪个技能时照着走 |
+| 解决什么 | 装了什么、用过几次、哪些能清理、去哪装新的 | 这个任务该用哪几个已装的技能 |
+| 挑技能 | 不挑，列出来让你自己看 | `--find` 排出候选，AI 读开头判断，动手前说清分工 |
+| 清理、安装 | 有回收仓、全网搜索安装、跨工具同步 | 只读不改；缺技能时搜出候选，装不装由你定 |
+| 子技能 | 每个工具目录第一层一个文件夹算一个 | 往下找到每个 SKILL.md，嵌套的标"子技能" |
+| 使用次数 | 读 `~/.claude/projects`，不认 `CLAUDE_CONFIG_DIR`，跳过 16MB 以上的对话 | 认 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`，长对话照样读完，只看开头的不算 |
+
+使用次数和"本机没有就去全网找"这两个想法，是从它那里借鉴来的。
+
 ## 文件结构
 
 ```text
@@ -203,6 +226,11 @@ skill-dispatcher/
 ```
 
 ## 更新记录
+
+- **v0.4.0（2026-12-09）**：借鉴鲸言 Skill 管家的两个想法
+  - 使用次数：重建索引时统计每个技能在几段本机对话里用过，显示在索引、技能地图和 `--find` 结果里；拿不准时作参考，最多加两成分。
+  - 库里缺技能时：新增 `--search-online`，去 skills.sh 找能补上空缺的技能，列出名字、来源、安装量、详情链接和安装命令；只列不装，装不装由用户决定。
+  - 技能地图标出嵌在仓库里的"子技能"，SKILL.md 写明要按路径读。
 
 - **v0.3.0（2026-12-09）**：借鉴 agent-token-saver-skill-router 的几个好做法
   - 新增 `--find`：按相关度列出候选技能。中文两字切分，常见交付物和平台有中英对照，泛词自动降权，同名技能合并成一行。

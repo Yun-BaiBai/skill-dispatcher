@@ -92,6 +92,7 @@ python3 scripts/index_skills.py --list-default-roots          # which folders ge
 python3 scripts/index_skills.py --write-index                 # build or rebuild the index and the map
 python3 scripts/index_skills.py --check                       # is the index out of date? (exit code 1 if so)
 python3 scripts/index_skills.py --find "edit a video"         # the skills most related to a task, best first
+python3 scripts/index_skills.py --search-online "remove image background"   # skills on skills.sh that fill a gap (lists only, installs nothing)
 python3 scripts/index_skills.py --write-index ~/my-skills     # add a custom folder; later rebuilds keep it
 python3 scripts/index_skills.py ~/my-skills                   # scan one folder, print JSON
 ```
@@ -109,7 +110,8 @@ We borrowed three of its good ideas in v0.3.0: down-weighting words that many sk
 - When a skill in the agent's list is an obvious fit (`pptx` for a deck), the agent uses it directly and skips the index. That is by design: the dispatcher is for the skills that are easy to forget. In our tests, even a rule saying "always check the index" was skipped in that case; forcing it every time needs a Claude Code prompt hook.
 - It can miss a skill whose description is vague. When nothing fits, the agent says so.
 - The index is a snapshot: rebuild after installing or removing skills (`--check` tells you).
-- It does not judge skill quality, and it never installs new skills.
+- It does not judge skill quality, and it never installs a skill on its own. When nothing installed fits, it searches skills.sh (sending only a few English keywords) and lists candidates; the user decides what to install.
+- Use counts come from local Claude Code, Codex and Antigravity session logs (honoring `CLAUDE_CONFIG_DIR` and `CODEX_HOME`). Only counts and dates are kept, never log text; turn it off with `--no-usage`.
 - Skills bundled inside Claude Code plugins live elsewhere and are not indexed (Claude still sees them).
 - With only a dozen skills you probably don't need it: most agents already show every skill's description to the model.
 
