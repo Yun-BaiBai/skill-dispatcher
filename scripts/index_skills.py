@@ -12,7 +12,7 @@ On Windows run it with `python` or `py` instead of `python3`.
     python3 index_skills.py --list-default-roots
 
 It only reads your skills and never changes a SKILL.md. The only files it ever
-writes are SKILLS-INDEX.md, SKILLS-MAP.html and .skills-inventory.json, and
+writes are SKILLS-INDEX.md, SKILLS-LIBRARY.html and .skills-inventory.json, and
 only with --write-index (into this skill's own folder, unless --out-dir says
 otherwise).
 
@@ -60,8 +60,9 @@ NOISE_DASHED_RE = re.compile(r"^(.+)-(backup|deprecated)$", re.I)
 MAX_READ = 256 * 1024
 INDEX_NAME = "SKILLS-INDEX.md"
 INVENTORY_NAME = ".skills-inventory.json"
-MAP_NAME = "SKILLS-MAP.html"
-MAP_TEMPLATE = os.path.join("assets", "skills-map.html")
+MAP_NAME = "SKILLS-LIBRARY.html"
+OLD_MAP_NAME = "SKILLS-MAP.html"
+MAP_TEMPLATE = os.path.join("assets", "skills-library.html")
 MAP_PLACEHOLDER = "/*__SKILLS_DATA__*/null"
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -574,16 +575,23 @@ def render_map(inv, template_text):
 
 
 def write_map(inv, out_dir):
-    """Write SKILLS-MAP.html next to the index. Returns its path, or None if the template is missing."""
+    """Write SKILLS-LIBRARY.html next to the index. Returns its path, or None if the template is missing."""
     template = os.path.join(SKILL_DIR, MAP_TEMPLATE)
     try:
         with open(template, encoding="utf-8") as f:
             text = f.read()
     except OSError:
-        print("warn: 找不到 %s，跳过技能地图" % template, file=sys.stderr)
+        print("warn: 找不到 %s，跳过技能库" % template, file=sys.stderr)
         return None
     path = os.path.join(out_dir, MAP_NAME)
     write_text(path, render_map(inv, text))
+    # Before v0.6.0 this page was SKILLS-MAP.html; drop the stale copy we wrote then.
+    old = os.path.join(out_dir, OLD_MAP_NAME)
+    if os.path.isfile(old) and not os.path.islink(old):
+        try:
+            os.remove(old)
+        except OSError:
+            pass
     return path
 
 
@@ -1337,7 +1345,7 @@ def main(argv=None):
             return 2
         print("已写入 %s" % os.path.join(args.out_dir, INDEX_NAME))
         if map_path:
-            print("技能地图：%s（双击用浏览器打开）" % map_path)
+            print("技能库：%s（双击用浏览器打开）" % map_path)
         print("共 %d 个技能，扫描了：%s" % (inv["total_skills"], "、".join(inv["roots"])))
         if inv["duplicate_names"]:
             dups = list(inv["duplicate_names"])

@@ -1,6 +1,6 @@
 # 实战案例：让分发员给自己挑设计技能，重做这个项目的网页
 
-> 这个项目的介绍页和技能地图，第一版被作者评价为"太难看了"。
+> 这个项目的介绍页和技能库，第一版被作者评价为"太难看了"。
 > 于是我们让分发员干它的本职工作：从已装的技能里找出能改善前端审美的技能，再按挑出的技能重做页面。
 > 下面是这次的完整过程，所有数字都来自实际运行。
 
@@ -15,7 +15,7 @@
 ```text
 > python scripts/index_skills.py --write-index
 已写入 SKILLS-INDEX.md
-技能地图：SKILLS-MAP.html（双击用浏览器打开）
+技能库：SKILLS-LIBRARY.html（双击用浏览器打开）
 共 138 个技能
 同名技能 10 组
 ```
@@ -79,7 +79,7 @@
 ```markdown
 ## impeccable（pbakaus__impeccable）
 - 实战记录：
-  - 重做 skill-dispatcher 的介绍页和技能地图：帮上了。它点名的"AI 默认审美"
+  - 重做 skill-dispatcher 的介绍页和技能库：帮上了。它点名的"AI 默认审美"
     正好是上一版被否的原因
 
 ## ui-ux-pro-max

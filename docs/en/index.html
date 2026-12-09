@@ -226,7 +226,7 @@ footer.site p { color: var(--muted); }
       <div class="right">
       <nav aria-label="Page sections">
         <a href="#how">How it works</a>
-        <a href="#map">Skills map</a>
+        <a href="#map">Skill library</a>
         <a href="#install">Install</a>
         <a href="https://github.com/Yun-BaiBai/skill-dispatcher">GitHub</a>
       </nav>
@@ -243,7 +243,7 @@ footer.site p { color: var(--muted); }
           <button class="copy" type="button" data-copy-from="install-prompt">Copy install prompt</button>
         </div>
         <p class="step-note">Paste it to your agent (Claude Code, Codex, Cursor and others) and it installs itself. <a href="#install">See the full prompt</a></p>
-        <p class="more"><a href="#map">See a sample skills map</a><a href="https://github.com/Yun-BaiBai/skill-dispatcher">Source on GitHub</a></p>
+        <p class="more"><a href="#map">See a sample skill library</a><a href="https://github.com/Yun-BaiBai/skill-dispatcher">Source on GitHub</a></p>
       </div>
 
       <div class="desk" aria-label="Routing demo">
@@ -271,7 +271,7 @@ footer.site p { color: var(--muted); }
     <p class="big">Most AI tools only think of a skill when your words happen to match its description. Once you have dozens or hundreds, <em>most of them just sit in the folder.</em></p>
     <div class="side">
       <p>The dispatcher does not install new skills. It gets the ones you already have used: anything that might help gets a quick look at its opening, the ones that truly fit are used, and the rest are set aside.</p>
-      <p>The demo above comes from a real test: an agent following the dispatcher's rules, choosing from a library of 1613 skills. The sample skills map below uses the same library.</p>
+      <p>The demo above comes from a real test: an agent following the dispatcher's rules, choosing from a library of 1613 skills. The sample skill library below uses the same library.</p>
     </div>
   </div>
 </section>
@@ -284,7 +284,7 @@ footer.site p { color: var(--muted); }
         <div class="verb">Scan</div>
         <p>A script scans the skill folders of Claude Code, Codex, Gemini and Cursor and builds the index in seconds. <strong>Dozens of sub-skills inside one repo each count; a skill linked into several places counts once.</strong> Broken installs are pointed out too.</p>
         <div class="out"><span class="d">&gt; rebuild the skills index</span>
-<span class="y">1613</span> skills, index and map written
+<span class="y">1613</span> skills, index and library written
 Merged 233 identical copies
 No SKILL.md: agency-agents, xtool
 Broken link: ~/.claude/skills/old-skill
@@ -315,11 +315,11 @@ still needed   footage, length, style</div>
 <section class="map alt-bg" id="map">
   <div class="wrap">
     <div class="head">
-      <h2>The index comes with a skills map</h2>
-      <p>This page you are reading lives online. Once the dispatcher is installed and has built its index, it writes a second page <strong>on your own computer</strong>: the skills map, listing only your skills, never uploaded, opened with a double-click. Search by what you want to do, and see what each skill is for, where it lives and which ones are broken. Below is a sample built from that 1613-skill test library; try searching it.</p>
+      <h2>The index comes with a skill library</h2>
+      <p>This page you are reading lives online. Once the dispatcher is installed and has built its index, it writes a second page <strong>on your own computer</strong>: the skill library, listing only your skills, never uploaded, opened with a double-click. Search by what you want to do, and see what each skill is for, where it lives and which ones are broken. Below is a sample built from that 1613-skill test library; try searching it.</p>
     </div>
     <div class="frame">
-      <iframe src="../demo.html?lang=en" title="Sample skills map" loading="lazy"></iframe>
+      <iframe src="../demo.html?lang=en" title="Sample skill library" loading="lazy"></iframe>
     </div>
     <p class="open"><a href="../demo.html?lang=en" target="_blank" rel="noopener">Open the sample in a new window</a></p>
   </div>
@@ -336,7 +336,7 @@ still needed   footage, length, style</div>
 1. Download this repository into your global skills folder, in a folder named skill-dispatcher. Without git, download the ZIP and unzip it.
 2. Add this line to your global instructions file (for example CLAUDE.md, AGENTS.md, GEMINI.md, or the user rules in your settings):
 When starting a task and no skill in your list is an obvious fit, or you are unsure which one applies, read skill-dispatcher's SKILL.md and follow its routine to search the skill index; when you do, say which skills you will use before starting and log the result in its SKILLS-NOTES.md.
-3. Rebuild the skill index as its SKILL.md describes, then tell me how many skills I have, which look broken, and where the skills map is.
+3. Rebuild the skill index as its SKILL.md describes, then tell me how many skills I have, which look broken, and where the skill library is.
 If you do not support skills (SKILL.md), just tell me instead of forcing it.</pre>
       <button class="copy" type="button" data-copy-from="install-prompt">Copy</button>
     </div>
@@ -387,7 +387,7 @@ If you do not support skills (SKILL.md), just tell me instead of forcing it.</pr
       <li>
         <div>
           <h3>Tell your agent: rebuild the skills index</h3>
-          <p>Restart your AI tool and say exactly that. Within seconds it tells you how many skills you have and which are broken, and writes the skills map. From then on just work as usual; say it again after installing new skills.</p>
+          <p>Restart your AI tool and say exactly that. Within seconds it tells you how many skills you have and which are broken, and writes the skill library. From then on just work as usual; say it again after installing new skills.</p>
         </div>
       </li>
     </ol>
@@ -414,15 +414,15 @@ If you do not support skills (SKILL.md), just tell me instead of forcing it.</pr
       </details>
       <details>
         <summary>Will it change or delete my skills?<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>
-        <p>No. The scanner only reads your skill files. The only things it writes are the index, the map and the notes inside the dispatcher's own folder.</p>
+        <p>No. The scanner only reads your skill files. The only things it writes are the index, the library page and the notes inside the dispatcher's own folder.</p>
       </details>
       <details>
         <summary>It says python3 is not a command?<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>
         <p>On Windows the agent falls back to <code>python</code> or <code>py</code>. If neither exists, install Python 3 from <a href="https://www.python.org/downloads/">python.org</a> and tick Add Python to PATH during setup.</p>
       </details>
       <details>
-        <summary>Is the skills map uploaded anywhere?<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>
-        <p>No. The index and the map stay on your own computer. They contain local file paths, so they are also kept out of git by default.</p>
+        <summary>Is the skill library uploaded anywhere?<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>
+        <p>No. The index and the library page stay on your own computer. They contain local file paths, so they are also kept out of git by default.</p>
       </details>
       <details>
         <summary>Does it cost a lot of tokens?<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>

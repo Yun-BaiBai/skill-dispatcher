@@ -6,7 +6,7 @@
 
 It indexes every skill you have installed. Before each task, the AI checks the index, picks the skills that fit, says how it will use them, and then starts.
 
-[Website and live demo](https://yun-baibai.github.io/skill-dispatcher/en/) · [Skills map demo](https://yun-baibai.github.io/skill-dispatcher/demo.html?lang=en) · [Case study (Chinese)](docs/case-study.md) · [中文](README.md)
+[Website and live demo](https://yun-baibai.github.io/skill-dispatcher/en/) · [Skill library demo](https://yun-baibai.github.io/skill-dispatcher/demo.html?lang=en) · [Case study (Chinese)](docs/case-study.md) · [中文](README.md)
 
 [![test](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml/badge.svg)](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml)
 ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-2c3c86)
@@ -26,7 +26,7 @@ Skill Dispatcher does not install new skills. It makes the ones you already have
 - **Checks the index first.** Ask for "a quarterly review deck" and the agent searches the index, says "using the pptx skill, it produces a real .pptx file", and then starts.
 - **A short look, not the whole thing.** The purpose line from `--find` often settles it; otherwise `--peek <name>` shows purpose, sections, opening, scripts and path in a few hundred words. Empty stubs, mismatched templates and skills with missing dependencies are dropped on the spot. Only the chosen skills are read in full.
 - **Splits multi-step tasks into stages**, one main skill per stage, and says up front which stage has no fitting skill and what it needs from you.
-- **A skills map you can see.** Building the index also writes `SKILLS-MAP.html`, a local page to search everything you have installed.
+- **A skill library you can see.** Building the index also writes `SKILLS-LIBRARY.html`, a local page to search everything you have installed. "Most used" sorts by use count; "Never used" lists what you installed but never touched, handy for cleanup.
 - **Health check.** Duplicate names, broken links and folders without a `SKILL.md` are reported on every rebuild.
 
 Works with Claude Code, Codex, Gemini CLI, Cursor, Trae and any other agent that reads `SKILL.md`. Needs only Python 3, no other dependencies.
@@ -40,7 +40,7 @@ Please install the skill-dispatcher skill: https://github.com/Yun-BaiBai/skill-d
 1. Download this repository into your global skills folder, in a folder named skill-dispatcher. Without git, download the ZIP and unzip it.
 2. Add this line to your global instructions file (for example CLAUDE.md, AGENTS.md, GEMINI.md, or the user rules in your settings):
 When starting a task and no skill in your list is an obvious fit, or you are unsure which one applies, read skill-dispatcher's SKILL.md and follow its routine to search the skill index; when you do, say which skills you will use before starting and log the result in its SKILLS-NOTES.md.
-3. Rebuild the skill index as its SKILL.md describes, then tell me how many skills I have, which look broken, and where the skills map is.
+3. Rebuild the skill index as its SKILL.md describes, then tell me how many skills I have, which look broken, and where the skill library is.
 If you do not support skills (SKILL.md), just tell me instead of forcing it.
 ```
 
@@ -88,9 +88,9 @@ No skill can force itself to run. Without this line, the agent only remembers th
 
 ### 3. Build the index
 
-Say **"rebuild the skills index"**. Within seconds the agent tells you how many skills you have and which look broken, and writes the skills map:
+Say **"rebuild the skills index"**. Within seconds the agent tells you how many skills you have and which look broken, and writes the skill library:
 
-<img src="docs/images/skills-map.png" alt="Skills map: search your installed skills by what you want to do" width="900">
+<img src="docs/images/skills-map.png" alt="Skill library: search your installed skills by what you want to do" width="900">
 
 ## Case study
 
@@ -108,7 +108,7 @@ Use `python` or `py` instead of `python3` on Windows.
 
 ```bash
 python3 scripts/index_skills.py --list-default-roots          # which folders get scanned
-python3 scripts/index_skills.py --write-index                 # build or rebuild the index and the map
+python3 scripts/index_skills.py --write-index                 # build or rebuild the index and the library page
 python3 scripts/index_skills.py --check                       # is the index out of date? (exit code 1 if so)
 python3 scripts/index_skills.py --find "edit a video"         # the skills most related to a task, best first (6 by default)
 python3 scripts/index_skills.py --peek pptx                   # a short look at one skill
@@ -117,7 +117,7 @@ python3 scripts/index_skills.py --write-index ~/my-skills     # add a custom fol
 python3 scripts/index_skills.py ~/my-skills                   # scan one folder, print JSON
 ```
 
-The script only reads your skills and never changes a skill's files. It follows links only at the top level of a skills dir, never inside a skill repo, so a repo cannot steer the scan elsewhere on the disk or pull a private file into the index. The only files it writes are `SKILLS-INDEX.md`, `SKILLS-MAP.html` and `.skills-inventory.json` in its own folder, and only with `--write-index`.
+The script only reads your skills and never changes a skill's files. It follows links only at the top level of a skills dir, never inside a skill repo, so a repo cannot steer the scan elsewhere on the disk or pull a private file into the index. The only files it writes are `SKILLS-INDEX.md`, `SKILLS-LIBRARY.html` and `.skills-inventory.json` in its own folder, and only with `--write-index`.
 
 ## How is this different from agent-token-saver-skill-router?
 

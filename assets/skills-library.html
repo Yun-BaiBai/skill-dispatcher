@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我的技能地图 · skill-dispatcher</title>
+<title>我的技能库 · skill-dispatcher</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -190,13 +190,17 @@ mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padd
   <aside>
     <div class="brand">
       <svg class="logo" width="24" height="24" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7"/><path d="M8 10h8M8 15h14M8 20h6" stroke-width="2.2" stroke-linecap="round"/><circle cx="21" cy="10" r="2.4"/></svg>
-      <span data-t="title">我的技能地图</span>
+      <span data-t="title">我的技能库</span>
     </div>
     <div class="stats">
       <div class="stat"><b id="n-skills">0</b><span data-t="skills">个技能</span></div>
       <div class="stat"><b id="n-repos">0</b><span data-t="sources">个来源</span></div>
     </div>
     <p class="gen" id="gen"></p>
+    <div class="group" id="usage-group" hidden>
+      <h2 data-t="usageHead">使用情况</h2>
+      <ul id="usage"></ul>
+    </div>
     <div class="group" id="health-group" hidden>
       <h2 data-t="attention">需要留意</h2>
       <ul id="health"></ul>
@@ -241,8 +245,11 @@ const LANG = (function () {
 })();
 const STRINGS = {
   zh: {
-    pageTitle: "我的技能地图 · skill-dispatcher", title: "我的技能地图", skills: "个技能", sources: "个来源",
+    pageTitle: "我的技能库 · skill-dispatcher", title: "我的技能库", skills: "个技能", sources: "个来源",
     attention: "需要留意", sourcesHead: "来源",
+    usageHead: "使用情况", frequent: "常用", unused: "从没用过",
+    frequentNote: "按使用次数排序。次数来自本机 Claude Code、Codex、Antigravity 的对话记录，别的工具用到的不算在内。",
+    unusedNote: "这些技能装了，但本机对话记录里一次也没用过。用不上的可以考虑清理；有些只是别的工具在用，或者还没碰上对口的任务。",
     sideFoot: '由 <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> 生成，只存在你自己的电脑上。装了新技能，对 AI 说“重建技能索引”，这张地图会一起更新。',
     placeholder: "想做什么？比如 PPT、写文案、剪视频", searchLabel: "搜索技能", try: "试试",
     emptyHead: "没有找到相关技能",
@@ -266,8 +273,11 @@ const STRINGS = {
     scanned: "扫描目录：",
   },
   en: {
-    pageTitle: "My skills map · skill-dispatcher", title: "My skills map", skills: "skills", sources: "sources",
+    pageTitle: "My skill library · skill-dispatcher", title: "My skill library", skills: "skills", sources: "sources",
     attention: "Needs attention", sourcesHead: "Sources",
+    usageHead: "Usage", frequent: "Most used", unused: "Never used",
+    frequentNote: "Sorted by use count. Counts come from local Claude Code, Codex and Antigravity session logs; use in other tools is not counted.",
+    unusedNote: "Installed, but never used in your local session logs. Ones you don't need are worth cleaning up; some may be used by other tools, or just haven't met the right task yet.",
     sideFoot: 'Made by <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> and kept on your own computer. After installing or removing skills, tell your agent “rebuild the skills index” and this map updates.',
     placeholder: "What do you want to do? e.g. slides, video, code review", searchLabel: "Search skills", try: "Try",
     emptyHead: "No matching skills",
@@ -353,21 +363,30 @@ document.querySelectorAll("[data-tp]").forEach((el) => { el.placeholder = T[el.d
     update();
   }));
 
+  // Every view button (usage and health) toggles one shared view.
+  const viewButtons = [];
+  function addView(ul, key, label, n, cls) {
+    const [li, b] = opt(label, n, false, cls);
+    $(ul).appendChild(li); viewButtons.push([b, key]);
+    b.addEventListener("click", () => {
+      view = view === key ? "all" : key;
+      viewButtons.forEach(([bb, kk]) => bb.setAttribute("aria-pressed", String(kk === view)));
+      update();
+    });
+  }
+  if (DATA.usage) {
+    const usedCount = skills.filter((s) => s.used).length;
+    addView("usage", "frequent", T.frequent, usedCount);
+    addView("usage", "unused", T.unused, skills.length - usedCount);
+    $("usage-group").hidden = false;
+  }
+
   const healthItems = [];
   if (broken.length + without.length) healthItems.push(["problems", T.problems, broken.length + without.length]);
   if (dupNames.size) healthItems.push(["dups", T.dups, T.groups(dupNames.size)]);
   const hiddenCount = skills.filter((s) => s.hidden_chars).length;
   if (hiddenCount) healthItems.unshift(["hidden", T.hidden, hiddenCount]);
-  const healthButtons = [];
-  for (const [key, label, n] of healthItems) {
-    const [li, b] = opt(label, n, false, "warn");
-    $("health").appendChild(li); healthButtons.push([b, key]);
-    b.addEventListener("click", () => {
-      view = view === key ? "all" : key;
-      healthButtons.forEach(([bb, kk]) => bb.setAttribute("aria-pressed", String(kk === view)));
-      update();
-    });
-  }
+  for (const [key, label, n] of healthItems) addView("health", key, label, n, "warn");
   $("health-group").hidden = !healthItems.length;
 
   // ---------- hints
@@ -410,10 +429,13 @@ document.querySelectorAll("[data-tp]").forEach((el) => { el.placeholder = T[el.d
         if (repo && s.repo !== repo) return;
         if (view === "dups" && !dupNames.has(s.name)) return;
         if (view === "hidden" && !s.hidden_chars) return;
+        if (view === "frequent" && !s.used) return;
+        if (view === "unused" && s.used) return;
         const sc = terms.length ? score(index[i], terms) : 1;
         if (sc) out.push([sc, i]);
       });
-      out.sort((a, b) => b[0] - a[0] || skills[a[1]].name.localeCompare(skills[b[1]].name));
+      if (view === "frequent") out.sort((a, b) => (skills[b[1]].used || 0) - (skills[a[1]].used || 0) || String(skills[b[1]].last_used || "").localeCompare(String(skills[a[1]].last_used || "")));
+      else out.sort((a, b) => b[0] - a[0] || skills[a[1]].name.localeCompare(skills[b[1]].name));
     }
     results = out.map((x) => x[1]);
     list.innerHTML = ""; shown = 0;
@@ -425,6 +447,11 @@ document.querySelectorAll("[data-tp]").forEach((el) => { el.placeholder = T[el.d
   }
 
   function renderNotice() {
+    if (view === "frequent" || view === "unused") {
+      notice.innerHTML = "<p>" + (view === "frequent" ? T.frequentNote : T.unusedNote) + "</p>";
+      notice.hidden = false;
+      return;
+    }
     if (view !== "problems") { notice.hidden = true; return; }
     let html = "";
     if (broken.length) html += "<h3>" + T.brokenHead + "</h3><p>" + T.brokenBody + "</p><ul>" + broken.map((b) => "<li><code>" + esc(b) + "</code></li>").join("") + "</ul>";

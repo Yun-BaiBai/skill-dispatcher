@@ -8,9 +8,9 @@
    ```bash
    python3 <本目录>/scripts/index_skills.py --write-index
    ```
-   脚本会重写 `SKILLS-INDEX.md` 和 `SKILLS-MAP.html`，打印本次新增、移除、内容有变的技能。
+   脚本会重写 `SKILLS-INDEX.md` 和 `SKILLS-LIBRARY.html`，打印本次新增、移除、内容有变的技能。
    它还会读本机 Claude Code、Codex、Antigravity 的对话记录，统计每个技能在几段对话里用过（只记次数和日期，不存对话内容）。用户不想统计时加 `--no-usage`。
-2. 用一两句告诉用户：一共多少技能，新增和移除了哪些；并告诉用户可以双击 `SKILLS-MAP.html` 在浏览器里查看所有技能（第一次建索引时一定要提）。
+2. 用一两句告诉用户：一共多少技能，新增和移除了哪些；并告诉用户可以双击 `SKILLS-LIBRARY.html` 在浏览器里查看所有技能（第一次建索引时一定要提）。
    脚本报了"没找到 SKILL.md 的文件夹"或"断掉的链接"，提醒用户这些技能可能没装好、链接失效，现在用不了。
 3. 补笔记（只补需要的，不用一次补完）：新增或内容有变的技能里，说明写着"需读正文"、标了 *正文*、或者含糊看不出用途的，`--peek` 或读它的 SKILL.md，在 `SKILLS-NOTES.md` 写一行人话用途（格式见 `reference/notes.md`）。说明本身清楚的不用补。
 4. 移除的技能，在 `SKILLS-NOTES.md` 里把它那一节标成"（已卸载）"，不要删掉，用户可能会重装。
@@ -33,7 +33,7 @@ python3 <本目录>/scripts/index_skills.py --write-index D:/my-skills
 | 文件 | 谁写 | 内容 |
 | --- | --- | --- |
 | `SKILLS-INDEX.md` | 脚本，**不要手改** | 全部技能的名字、来源、说明、关键词、用过几次、路径。不要整份读进上下文，用 `--find` |
-| `SKILLS-MAP.html` | 脚本 | 给用户看的技能地图 |
+| `SKILLS-LIBRARY.html` | 脚本 | 给用户看的技能库 |
 | `SKILLS-NOTES.md` | 你 | 人话用途、首选、实战记录，重建时不会被覆盖 |
 | `.skills-inventory.json` | 脚本 | 机器用的清单，`--find`、`--peek`、`--check` 读它 |
 
