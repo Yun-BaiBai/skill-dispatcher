@@ -291,6 +291,8 @@ const DATA = /*__SKILLS_DATA__*/null;
   const healthItems = [];
   if (broken.length + without.length) healthItems.push(["problems", "没装好", broken.length + without.length]);
   if (dupNames.size) healthItems.push(["dups", "同名技能", dupNames.size + " 组"]);
+  const hiddenCount = skills.filter((s) => s.hidden_chars).length;
+  if (hiddenCount) healthItems.unshift(["hidden", "含隐藏字符", hiddenCount]);
   const healthButtons = [];
   for (const [key, label, n] of healthItems) {
     const [li, b] = opt(label, n, false, "warn");
@@ -342,6 +344,7 @@ const DATA = /*__SKILLS_DATA__*/null;
       skills.forEach((s, i) => {
         if (repo && s.repo !== repo) return;
         if (view === "dups" && !dupNames.has(s.name)) return;
+        if (view === "hidden" && !s.hidden_chars) return;
         const sc = terms.length ? score(index[i], terms) : 1;
         if (sc) out.push([sc, i]);
       });
@@ -387,7 +390,7 @@ const DATA = /*__SKILLS_DATA__*/null;
     const desc = s.description_source === "none" ? "<em>作者没写说明，AI 用到时会读正文</em>" : hl(s.description || "");
     li.innerHTML =
       '<button type="button" aria-expanded="false">' +
-        '<span><span class="name">' + hl(s.name) + "</span>" + (s.favorite ? '<span class="flag fav">首选</span>' : "") + (dupNames.has(s.name) ? '<span class="flag">同名</span>' : "") +
+        '<span><span class="name">' + hl(s.name) + "</span>" + (s.hidden_chars ? '<span class="flag">隐藏字符</span>' : "") + (s.favorite ? '<span class="flag fav">首选</span>' : "") + (dupNames.has(s.name) ? '<span class="flag">同名</span>' : "") +
         '<span class="src" title="' + esc(s.repo + (sub ? "/" + sub : "")) + '">' + slashes(src) + "</span>" +
         (DATA.usage ? '<span class="used">' + (s.used ? "用过 " + s.used + " 次" + (s.last_used ? "，最近 " + esc(s.last_used.slice(5)) : "") + (dupNames.has(s.name) ? "（同名技能合计）" : "") : "没用过") + "</span>" : "") +
         (s.is_sub_skill ? '<span class="used">子技能，按路径读</span>' : "") + "</span>" +
