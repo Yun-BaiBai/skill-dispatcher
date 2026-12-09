@@ -1,15 +1,15 @@
-# 库里缺技能时：去全网找，交给用户定（skill-dispatcher 参考）
+# When the library lacks a skill: look online, let the user decide (skill-dispatcher reference)
 
-本机索引里没有对口的技能，而且这个能力以后用得上（不是一次性的小事）时读这份。
+Read this when the local index has no fitting skill and the ability will be useful again (not a one-off).
 
-1. 先把手头的活照常做完（没有技能也直接做），不要因为找技能卡住用户。
-2. 用 2 到 4 个**英文**关键词搜 skills.sh（目录几乎全是英文，纯中文会被拒绝）：
+1. Finish the task at hand first (without a skill, just do it directly); do not hold the user up looking for skills.
+2. Search skills.sh with 2 to 4 **English** keywords (its catalogue is almost all English; non-English queries are refused):
    ```bash
-   python3 <本目录>/scripts/index_skills.py --search-online "xiaohongshu copywriting"
+   python3 <this folder>/scripts/index_skills.py --search-online "product post copywriting"
    ```
-   只发送这几个关键词，不发送用户的原话、文件内容或本机信息。脚本会去掉名字和需求不沾边的结果，同一技能的多份拷贝合成一条。
-   也可以用 `npx skills find <关键词>`（find-skills 技能用的就是它）。
-3. 从结果里挑 2 到 3 个最像的，打开详情页（结果里的链接）看它的说明，再报给用户：名字、来源仓库、安装量、它能补上哪个空缺、安装命令。标着"本机已有同名技能"的，先 `--peek` 确认本机那个是不是就能用。
-4. **装不装由用户决定**。用户没明确说"装"，一个都不装。
-5. 用户说装之后，先读它的 SKILL.md 和附带脚本，告诉用户它会不会运行脚本、联网、读写哪里的文件；用户确认后再用结果里给的命令安装，装完重建索引（`reference/rebuild.md`）。
-6. 在 `SKILLS-NOTES.md` 的"没有对口技能的任务"一节记一行：缺什么、找到了哪些候选、用户怎么决定的。
+   Send only these keywords, never the user's words, file contents or anything about this computer. The script drops results whose names have nothing to do with the request and merges copies of the same skill.
+   `npx skills find <keywords>` also works (it is what the find-skills skill uses).
+3. Pick the 2 or 3 closest results, open their detail pages (the links in the results) to read the description, then report to the user: name, source repo, installs, which gap it fills, and the install command. For results marked as having a same-name skill installed locally, `--peek` the local one first; it may already do the job.
+4. **The user decides whether to install.** Install nothing without a clear "install it".
+5. Once they say yes, read the skill's SKILL.md and bundled scripts first, and tell the user whether it runs scripts, uses the network, and which files it reads or writes; after they confirm, install with the command from the results, then rebuild the index (`reference/rebuild.md`).
+6. Under "Tasks with no fitting skill" in `SKILLS-NOTES.md`, log what was missing, which candidates came up and what the user decided.

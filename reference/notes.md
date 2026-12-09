@@ -1,29 +1,31 @@
-# SKILLS-NOTES.md 怎么写（skill-dispatcher 参考）
+# Writing SKILLS-NOTES.md (skill-dispatcher reference)
 
-`<本目录>/SKILLS-NOTES.md` 由你维护，重建索引不会覆盖它。文件不存在就按下面的格式新建。记在分发员自己的文件夹里，不是当前项目里。
+You maintain `<this folder>/SKILLS-NOTES.md`; rebuilding the index never overwrites it. If it does not exist, create it in the format below. It lives in the dispatcher's own folder, not in the current project. Write it in the user's language.
 
-## 格式
+## Format
 
 ```markdown
-# 技能笔记（skill-dispatcher）
+# Skill notes (skill-dispatcher)
 
-## <技能名>（<来源文件夹>）
-- 用途：一句大白话说清它干什么
-- 触发词：用户平时会怎么说，比如“做个 PPT”“剪个短视频”“写篇小红书”（3–5 个）
-- 别用的情况：只支持 macOS、要付费、要登录、只做某一步……
-- 首选（可选，只在用户说"以后 XX 优先用这个"时才加这一行）
-- 实战记录：
-  - 2026-12-07 做季度汇报 PPT：帮上了，出的是真 .pptx 文件
+## <skill name> (<source folder>)
+- Purpose: one plain sentence on what it does
+- Trigger phrases: how the user would ask, e.g. "make a deck", "cut a short video", "write a product post" (3–5)
+- Don't use when: macOS only, paid, needs a login, only does one step...
+- Preferred (optional; add only when the user says "from now on prefer this for X")
+- Track record:
+  - 2026-12-07 quarterly review deck: helped, produced a real .pptx file
 
-## 没有对口技能的任务
-- 2026-12-07 写小红书种草文案：库里没有写正文的技能，直接写
+## Tasks with no fitting skill
+- 2026-12-07 product post copy: no skill writes the body, wrote it directly
 ```
 
-## 规矩
+Section names and labels may be in the user's language; the script understands both `- Preferred` and `- 首选`.
 
-- 做完一个走过分发流程的任务，在用到的技能下的"实战记录"加一行：哪天、什么任务、帮上 / 没帮上 / 用错了。只写事实。
-- 一个技能都没用上，在"没有对口技能的任务"一节记一行；去全网找过的，写上找到了哪些候选、用户怎么决定的。
-- 名字很像但这次放下的候选（空壳、模板对不上），在它那一节记一行"别用的情况"，下次能省一次查看。
-- 只按 SKILL.md 正文写，不凭名字或标签猜。读不懂的写"待核对"，不要编。
-- "首选"只听用户的：用户说"以后做 PPT 优先用 pptx"这类话时，在那个技能的一节加一行 `- 首选`；用户说不用了，改成 `- 首选：否` 或删掉。不要因为一次用得好就自己标首选。标完重建一次索引，技能库和 `--find` 里会出现 ★首选。
-- 实战记录只影响以后先选谁，不因为一次没帮上就删掉技能。
+## Rules
+
+- After a task that went through the routine, add a line under "Track record" for each skill used: date, task, helped / did not help / wrong pick. Facts only.
+- If no skill was used, add a line under "Tasks with no fitting skill"; if you searched online, write which candidates came up and what the user decided.
+- A look-alike candidate set aside this time (empty shell, mismatched template) gets a "Don't use when" line, saving a look next time.
+- Write only from the SKILL.md text, never guess from names or tags. If you cannot tell, write "to verify"; do not make things up.
+- "Preferred" comes only from the user: when they say something like "from now on prefer pptx for decks", add `- Preferred` to that skill's section; when they take it back, change it to `- Preferred: no` or remove it. Never mark one preferred yourself because it worked well once. Rebuild the index afterwards; the library and `--find` then show ★preferred.
+- Track records only affect what is tried first; one miss is no reason to remove a skill.

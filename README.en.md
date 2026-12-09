@@ -125,6 +125,10 @@ The script only reads your skills and never changes a skill's files. It follows 
 
 We borrowed three of its good ideas in v0.3.0: down-weighting words that many skills share, preferred skills that win close calls, and skipping backup or disabled skill folders.
 
+## Languages
+
+It works in any language. The agent answers in the user's language and writes notes in it. Script output, the index and the skill library are in English or Chinese to match the system (`--lang en` / `--lang zh` to choose). When searching, the agent always tries English keywords too, since most skills are described in English, so requests in Japanese, Spanish and others still find them. In `SKILLS-NOTES.md`, `- Preferred` and `- 首选` both mark a preferred skill.
+
 ## Token cost
 
 Idle, the dispatcher costs only its one-line description in the skill list (about 140 tokens). A routing pass reads SKILL.md (about 1,600 tokens), one or two `--find` results (about 350 each) and a `--peek` per unsure candidate (300–400 each): roughly 3,000 tokens in total. Rebuilding, note-keeping and online search instructions live in `reference/` and are read only when needed.

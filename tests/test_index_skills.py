@@ -18,6 +18,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import index_skills as ix  # noqa: E402
 
+# Most tests check the Chinese wording, whatever the language of the machine
+# running them; the English output has its own tests in CommandTests.
+ix.LANG = "zh"
+
 
 def write(path, content, raw=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -543,6 +547,45 @@ class CommandTests(Base):
         with redirect_stdout(buf):
             code = ix.main(list(args))
         return code, buf.getvalue()
+
+    def test_english_output(self):
+        root, out = self.p("root"), self.p("out")
+        write(self.p("root", "deck", "SKILL.md"), skill("deck", "Makes slide decks."))
+        write(self.p("out", ix.NOTES_NAME), "# Skill notes\n\n## deck (root)\n- Preferred\n")
+        try:
+            code, text = self.run_main("--lang", "en", "--write-index", "--out-dir", out, root)
+            self.assertEqual(code, 0)
+            self.assertIn("First build.", text)
+            md = read(os.path.join(out, ix.INDEX_NAME))
+            self.assertIn("# Skills Index", md)
+            self.assertIn("| Skill | Source | Purpose | Keywords | Used |", md)
+            self.assertIn("★ deck", md)                       # "- Preferred" works like "- 首选"
+            code, text = self.run_main("--lang", "en", "--find", "slides", "--out-dir", out)
+            self.assertIn('Candidates for "slides"', text)
+            self.assertIn("★preferred", text)
+            code, text = self.run_main("--lang", "en", "--peek", "deck", "--out-dir", out)
+            self.assertIn("Purpose: Makes slide decks.", text)
+            self.assertIn("Scripts: none, instructions only", text)
+            for line in (text + md).splitlines():
+                self.assertFalse(any("一" <= ch <= "鿿" for ch in line), line)
+        finally:
+            ix.LANG = "zh"
+
+    def test_language_follows_override(self):
+        saved = os.environ.get("SKILL_DISPATCHER_LANG")
+        try:
+            for value, want in (("en", "en"), ("zh_CN.UTF-8", "zh"), ("EN-us", "en")):
+                os.environ["SKILL_DISPATCHER_LANG"] = value
+                self.assertEqual(ix.detect_lang(), want)
+        finally:
+            if saved is None:
+                os.environ.pop("SKILL_DISPATCHER_LANG", None)
+            else:
+                os.environ["SKILL_DISPATCHER_LANG"] = saved
+
+    def test_preferred_can_be_switched_off_in_english(self):
+        write(self.p("out", ix.NOTES_NAME), "## deck (root)\n- Preferred: no\n\n## other (root)\n- preferred\n")
+        self.assertEqual(ix.load_favorites(self.p("out")), {"other"})
 
     def test_write_check_and_changes(self):
         root, out = self.p("root"), self.p("out")
