@@ -24,7 +24,7 @@ Once you have dozens or hundreds of skills, most of them sit unused. Most agents
 Skill Dispatcher does not install new skills. It makes the ones you already have get used:
 
 - **Checks the index first.** Ask for "a quarterly review deck" and the agent searches the index, says "using the pptx skill, it produces a real .pptx file", and then starts.
-- **Reads the top, not the whole thing.** Candidates get their first few dozen lines read. Empty stubs, mismatched templates and skills with missing dependencies are dropped on the spot. Only the chosen skills are read in full.
+- **A short look, not the whole thing.** The purpose line from `--find` often settles it; otherwise `--peek <name>` shows purpose, sections, opening, scripts and path in a few hundred words. Empty stubs, mismatched templates and skills with missing dependencies are dropped on the spot. Only the chosen skills are read in full.
 - **Splits multi-step tasks into stages**, one main skill per stage, and says up front which stage has no fitting skill and what it needs from you.
 - **A skills map you can see.** Building the index also writes `SKILLS-MAP.html`, a local page to search everything you have installed.
 - **Health check.** Duplicate names, broken links and folders without a `SKILL.md` are reported on every rebuild.
@@ -91,7 +91,8 @@ Use `python` or `py` instead of `python3` on Windows.
 python3 scripts/index_skills.py --list-default-roots          # which folders get scanned
 python3 scripts/index_skills.py --write-index                 # build or rebuild the index and the map
 python3 scripts/index_skills.py --check                       # is the index out of date? (exit code 1 if so)
-python3 scripts/index_skills.py --find "edit a video"         # the skills most related to a task, best first
+python3 scripts/index_skills.py --find "edit a video"         # the skills most related to a task, best first (6 by default)
+python3 scripts/index_skills.py --peek pptx                   # a short look at one skill
 python3 scripts/index_skills.py --search-online "remove image background"   # skills on skills.sh that fill a gap (lists only, installs nothing)
 python3 scripts/index_skills.py --write-index ~/my-skills     # add a custom folder; later rebuilds keep it
 python3 scripts/index_skills.py ~/my-skills                   # scan one folder, print JSON
@@ -101,9 +102,13 @@ The script only reads your skills and never changes a skill's files. It follows 
 
 ## How is this different from agent-token-saver-skill-router?
 
-[agent-token-saver-skill-router](https://github.com/Supersynergy/agent-token-saver-skill-router) also indexes installed skills and routes tasks to them, but it aims to cut prompt tokens: a script scores skills by keyword and returns zero or one by default. Skill Dispatcher aims to get forgotten skills used: `--find` ranks candidates, then the agent reads the top of each and decides, announces the plan and logs notes. Its scorer treats a whole Chinese sentence as one word; ours cuts Chinese into two-character pieces and maps common words across languages. On the same computer's skill library (it scanned 170 skills, the dispatcher 139; `pptx` was in both), for "make a quarterly review PowerPoint deck" it picked `receiving-code-review`, while `--find` ranked `pptx` first; for the same request in Chinese it picked nothing.
+[agent-token-saver-skill-router](https://github.com/Supersynergy/agent-token-saver-skill-router) also indexes installed skills and routes tasks to them, but it aims to cut prompt tokens: a script scores skills by keyword and returns zero or one by default. Skill Dispatcher aims to get forgotten skills used: `--find` ranks candidates, then the agent takes a short look (`--peek`) where unsure and decides, announces the plan and logs notes. Its scorer treats a whole Chinese sentence as one word; ours cuts Chinese into two-character pieces and maps common words across languages. On the same computer's skill library (it scanned 170 skills, the dispatcher 139; `pptx` was in both), for "make a quarterly review PowerPoint deck" it picked `receiving-code-review`, while `--find` ranked `pptx` first; for the same request in Chinese it picked nothing.
 
 We borrowed three of its good ideas in v0.3.0: down-weighting words that many skills share, preferred skills that win close calls, and skipping backup or disabled skill folders.
+
+## Token cost
+
+Idle, the dispatcher costs only its one-line description in the skill list (about 140 tokens). A routing pass reads SKILL.md (about 1,600 tokens), one or two `--find` results (about 350 each) and a `--peek` per unsure candidate (300–400 each): roughly 3,000 tokens in total. Rebuilding, note-keeping and online search instructions live in `reference/` and are read only when needed.
 
 ## Limits
 

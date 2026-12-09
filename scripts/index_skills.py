@@ -727,7 +727,7 @@ _CJK_FILLER = set("的了吗呢吧啊呀把和与及或在是我你他她它们�
 # Real words that contain one of the filler characters above. They are kept
 # whole, or "更新" would shrink to "新" and "备份" to "备" and never match.
 _CJK_WORDS = (
-    "更新", "备份", "本地", "地图", "地址", "了解", "目的", "用户", "使用", "调用", "应用", "用法",
+    "更新", "备份", "本地", "地图", "地址", "落地", "了解", "目的", "用户", "使用", "调用", "应用", "用法",
     "个人", "一键", "统一", "帮助", "申请", "条件", "最近", "最新", "最佳", "现在", "要求", "过滤",
     "过程", "地区", "张力", "段落", "份额", "还原", "再生", "着色", "获得", "记得", "可以",
 )
@@ -743,10 +743,13 @@ _SYNONYM_GROUPS = (
     ("小红", "红书", "xiaohongshu", "xhs", "rednote"),
     ("文案", "copywriting", "copy"),
     ("标题", "title", "headline"),
-    ("网页", "网站", "web", "website", "landing", "frontend", "html"),
+    ("网页", "网站", "落地", "页面", "web", "website", "landing", "frontend", "html", "page"),
     ("前端", "frontend"),
     ("设计", "design"),
-    ("好看", "美观", "审美", "polish", "aesthetic", "taste"),
+    ("好看", "美观", "审美", "美化", "polish", "aesthetic", "taste"),
+    ("界面", "ui", "interface"),
+    ("竞品", "competitor", "competitors", "competitive", "competition"),
+    ("分析", "analysis", "analyze", "analytics"),
     ("表格", "xlsx", "excel", "spreadsheet"),
     ("文档", "docx", "word", "document"),
     ("代码", "code"),
@@ -905,16 +908,97 @@ def print_find(query, found, note=""):
     if not found:
         print("“%s”没有找到相关技能。换个说法再试（中英文都可以），或者直接做。" % query)
         return
-    print("“%s”的候选技能（按相关度排序，前 %d 个）：" % (query, len(found)))
+    # Kept short on purpose: this text goes into the agent's context. The
+    # path is left out; --peek <name> prints it along with a closer look.
+    print("“%s”的候选（按相关度，前 %d 个；看不准用 --peek 名字）：" % (query, len(found)))
     for i, r in enumerate(found, 1):
-        sub = os.path.dirname(r.get("relative_path") or "")
-        src = "%s/%s" % (r["repo"], sub) if sub else r["repo"]
-        others = "  （另有 %d 个同名）" % r["same_name_others"] if r.get("same_name_others") else ""
-        print("%2d. %s%s  [%s]%s" % (i, r["name"], "  ★首选" if r["favorite"] else "", src, others))
-        print("    用途：%s" % _cell(r["description"], 120).replace("\\|", "|"))
-        print("    命中：%s%s" % ("、".join(r["matched"]),
-                                 "；用过 %d 次，最近 %s" % (r["used"], r["last_used"]) if r.get("used") else ""))
-        print("    路径：%s" % r["path"])
+        marks = []
+        if r["favorite"]:
+            marks.append("★首选")
+        if r.get("used"):
+            marks.append("用过%d次" % r["used"])
+        if r.get("same_name_others"):
+            marks.append("另有%d个同名" % r["same_name_others"])
+        print("%d. %s%s  命中：%s" % (i, r["name"], ("  " + " ".join(marks)) if marks else "",
+                                     "、".join(r["matched"])))
+        print("   %s" % _cell(r["description"], 110).replace("\\|", "|"))
+
+
+# ---------------------------------------------------------------- peek
+
+_SCRIPT_EXT = (".py", ".sh", ".js", ".mjs", ".cjs", ".ts", ".ps1", ".bat", ".cmd", ".rb", ".go")
+
+
+def _prose(body, limit):
+    """The body's opening prose, paragraph by paragraph, up to `limit` chars.
+    Code blocks, tables and HTML are skipped; long lines are cut."""
+    out, size, in_code = [], 0, False
+    for raw in body.splitlines():
+        line = raw.strip()
+        if line.startswith(("```", "~~~")):
+            in_code = not in_code
+            continue
+        if in_code or not line or line.startswith(("#", "|", "<", "---", "![")):
+            continue
+        line = _cell(line, 200).replace("\\|", "|")
+        if size + len(line) > limit:
+            out.append(line[: max(0, limit - size)].rstrip() + "…")
+            break
+        out.append(line)
+        size += len(line)
+    return " ".join(out)
+
+
+def peek_skill(inv, name, limit=3):
+    """A short look at a skill: enough to decide whether it fits, without
+    reading the whole SKILL.md. Returns text blocks, one per matching skill."""
+    want = name.strip().lower()
+    skills = inv.get("skills") or []
+    hits = [s for s in skills if s["name"].lower() == want
+            or os.path.basename(os.path.dirname(s["path"])).lower() == want
+            or os.path.normcase(s["path"]) == os.path.normcase(name.strip())]
+    blocks = []
+    for s in hits[:limit]:
+        text, _ = read_skill(s["path"])
+        if text is None:
+            blocks.append("%s：读不到 %s" % (s["name"], s["path"]))
+            continue
+        fm, body = parse_frontmatter(text)
+        heads = [re.sub(r"^#+\s*", "", ln).strip() for ln in body.splitlines() if re.match(r"^#{2,3}\s+\S", ln)]
+        folder = os.path.dirname(s["path"])
+        try:
+            entries = sorted(os.listdir(folder))
+        except OSError:
+            entries = []
+        # Scripts in the skill folder and two levels below; enough to tell a
+        # plain-text skill from one that runs code, without walking a whole repo.
+        scripts, capped = [], False
+        base_depth = folder.rstrip("\\/").count(os.sep)
+        for root, dirs, files in os.walk(folder):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            if dirs and root.count(os.sep) - base_depth >= 2:
+                dirs[:] = []
+                capped = True               # deeper folders not looked at
+            scripts.extend(f for f in files if f.lower().endswith(_SCRIPT_EXT))
+            if len(scripts) >= 20:
+                capped = True
+                break
+        lines = ["%s  [%s]" % (s["name"], s["repo"]), "路径：%s" % s["path"]]
+        lines.append("用途：%s" % _cell(s.get("description") or "（没有说明）", 400).replace("\\|", "|"))
+        if heads:
+            lines.append("章节：%s" % _cell(" / ".join(heads[:14]), 300).replace("\\|", "|"))
+        opening = _prose(body, 500)
+        if opening:
+            lines.append("开头：%s" % opening)
+        others = [e for e in entries if not is_skill_file(e)][:10]
+        if others:
+            lines.append("同目录：%s" % "、".join(others))
+        count = ("至少有 %d 个" % len(scripts)) if capped else "有 %d 个" % len(scripts)
+        lines.append("脚本：%s" % ("%s（%s）" % (count, "、".join(sorted(set(scripts))[:5]))
+                                   if scripts else "没有，纯文字说明"))
+        lines.append("全文约 %d 字；要用它就读全文。" % len(text))
+        blocks.append("\n".join(lines))
+    return blocks
 
 
 # ---------------------------------------------------------------- search online
@@ -1082,7 +1166,9 @@ def main(argv=None):
     ap.add_argument("--list-default-roots", action="store_true", help="print the default dirs and whether they exist")
     ap.add_argument("--find", metavar="TASK",
                     help="list the skills most related to a task, best first (uses the saved index)")
-    ap.add_argument("--limit", type=int, default=10, help="with --find: how many skills to list (default 10)")
+    ap.add_argument("--limit", type=int, default=6, help="with --find / --search-online: how many to list (default 6)")
+    ap.add_argument("--peek", metavar="NAME",
+                    help="a short look at one skill (purpose, sections, opening, scripts, path) instead of reading it")
     ap.add_argument("--json", action="store_true", help="with --find / --search-online: print JSON instead of text")
     ap.add_argument("--no-usage", action="store_true",
                     help="with --write-index: do not count skill use from local session logs "
@@ -1100,6 +1186,18 @@ def main(argv=None):
         else:
             print_online(args.search_online, found, errors)
         return 0 if found or not errors or errors == [NEED_ENGLISH] else 2
+
+    if args.peek is not None:
+        inv = load_json(os.path.join(args.out_dir, INVENTORY_NAME))
+        if not inv or not inv.get("skills"):
+            inv = build_inventory(args.roots or default_roots())
+        blocks = peek_skill(inv, args.peek)
+        if blocks:
+            print("\n\n".join(blocks))
+            return 0
+        near = find_skills(inv, args.peek, 3)
+        print("没有叫“%s”的技能。%s" % (args.peek, ("相近的：" + "、".join(r["name"] for r in near)) if near else ""))
+        return 1
 
     if args.find is not None:
         note = ""

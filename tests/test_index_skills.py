@@ -599,6 +599,35 @@ class CommandTests(Base):
         code, text = self.run_main("--find", "做饭", "--out-dir", out)
         self.assertIn("没有找到相关技能", text)
 
+    def test_find_output_is_short_and_peek_gives_a_close_look(self):
+        root, out = self.p("root"), self.p("out")
+        body = "---\nname: pptx\ndescription: Create PowerPoint decks\n---\n\n# pptx\n\nBuild real .pptx files.\n\n" \
+               "## Setup\n\ntext\n\n## Editing\n\n```\ncode\n```\n" + ("filler line\n" * 500)
+        write(self.p("root", "pptx", "SKILL.md"), body)
+        write(self.p("root", "pptx", "scripts", "build.py"), "print(1)")
+        self.run_main("--write-index", "--out-dir", out, root)
+        code, text = self.run_main("--find", "ppt", "--out-dir", out)
+        self.assertNotIn("SKILL.md", text)                  # paths are left to --peek
+        self.assertLess(len(text), 400)
+        code, text = self.run_main("--peek", "pptx", "--out-dir", out)
+        self.assertEqual(code, 0)
+        for part in ("Create PowerPoint decks", "Setup / Editing", "Build real .pptx files.", "build.py",
+                     os.path.join("pptx", "SKILL.md")):
+            self.assertIn(part, text)
+        self.assertNotIn("code", text.split("开头：")[1].split("\n")[0])   # code blocks skipped
+        self.assertLess(len(text), 1500)                    # far shorter than the 6 KB file
+        code, text = self.run_main("--peek", "nope", "--out-dir", out)
+        self.assertEqual(code, 1)
+        self.assertIn("没有叫", text)
+
+    def test_find_defaults_to_six(self):
+        root, out = self.p("root"), self.p("out")
+        for i in range(9):
+            write(self.p("root", "deck%d" % i, "SKILL.md"), skill("deck%d" % i, "Make slides"))
+        self.run_main("--write-index", "--out-dir", out, root)
+        code, text = self.run_main("--find", "slides", "--out-dir", out)
+        self.assertEqual(text.count("\n   "), 6)
+
     def test_find_without_index_scans_once(self):
         write(self.p("root", "pptx", "SKILL.md"), skill("pptx", "Create PowerPoint presentations"))
         ix.default_roots = lambda: [self.p("root")]

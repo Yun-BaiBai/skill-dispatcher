@@ -24,7 +24,7 @@
 分发员不帮你装新技能，它让**已经装好的**技能被用起来：
 
 - **任务来了先查索引**：你说"帮我做个季度汇报 PPT"，AI 先去索引里搜，告诉你"这次用 pptx 技能，直接出可编辑的 .pptx 文件"，然后才开始做。
-- **看开头，不瞎猜**：候选技能只读开头几十行，对不上的当场放下，比如空壳技能、对不上的模板、缺依赖的。选中的才读全文，不白费 token。
+- **看一眼，不瞎猜**：`--find` 列出的用途一看就能判断的直接定；拿不准的用 `--peek` 看一眼（用途、章节、开头一段、有没有脚本，几百字），空壳、对不上的模板、缺依赖的当场放下。选中的才读全文，不白费 token。
 - **复杂任务按阶段分工**："剪条短视频发抖音"会拆成剪辑和发布前检查两段，每段一个技能。哪段没有合适的、需要你先准备什么，动手前说清楚。
 - **一张看得见的技能地图**：建索引时顺便生成 `SKILLS-MAP.html`，双击就能在浏览器里搜你装的所有技能。
 - **顺手体检**：同名的技能、断掉的链接、缺 `SKILL.md` 的文件夹，建索引时一并告诉你。
@@ -119,7 +119,8 @@ cd ~/.claude/skills/skill-dispatcher
 python3 scripts/index_skills.py --list-default-roots          # 看会扫哪些目录
 python3 scripts/index_skills.py --write-index                 # 生成或重建索引和技能地图
 python3 scripts/index_skills.py --check                       # 索引过期了吗（过期时退出码为 1）
-python3 scripts/index_skills.py --find "剪辑视频"               # 按相关度列出候选技能，中英文都行
+python3 scripts/index_skills.py --find "剪辑视频"               # 按相关度列出候选技能，中英文都行（默认 6 条）
+python3 scripts/index_skills.py --peek pptx                    # 看一眼某个技能：用途、章节、开头、有没有脚本、路径
 python3 scripts/index_skills.py --search-online "remove image background"   # 去 skills.sh 找本机没有的技能（只列出，不安装）
 python3 scripts/index_skills.py --write-index --no-usage      # 重建索引，但不统计使用次数
 python3 scripts/index_skills.py --write-index D:/my-skills    # 加一个自定义目录，以后重建自动带上
@@ -154,8 +155,17 @@ Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https:/
 **索引里会有我的隐私吗？**
 索引和地图里有技能名称、说明和本机路径。它们只存在你自己的电脑上，`.gitignore` 已经把它们排除在外，不会被提交到 git。
 
-**会多花很多 token 吗？**
-建索引由脚本完成，不花 token。每个任务只搜几行索引、读几个候选的开头，实测一个任务多读 6 到 9 KB 文字。
+**会多花很多 token 吗？一上来就要匹配吗？**
+不会。平时只占技能列表里的一句简介（约 140 token）；一眼就知道用哪个技能时，根本不走分发流程。真走一次大约这些（估算）：
+
+| 步骤 | 约多少 token |
+| --- | --- |
+| 读分发员的 SKILL.md | 1,600 |
+| `--find` 查一次（6 条） | 350 |
+| `--peek` 看一个候选 | 300–400 |
+| 选中后读那个技能的全文 | 看技能本身 |
+
+查两次、看两三个候选，一共 3 千左右。重建索引、写笔记、全网找技能的说明放在 `reference/` 里，用到时才读。建索引由脚本完成，不花 token。
 
 **它会帮我装新技能吗？**
 不会擅自装。库里没有合适的技能时，它会先把活做完，再去 skills.sh 搜能补上的技能，把名字、来源、安装量和详情链接列给你。你说装哪个，它先读那个技能的说明和脚本，告诉你会不会联网、运行命令，你确认后才装。搜索时只发送几个英文关键词，不发送你的原话和文件。
@@ -216,6 +226,7 @@ Windows 上请用 `python` 或 `py`。都没有的话，去 [python.org](https:/
 ```text
 skill-dispatcher/
 ├── SKILL.md                  # 给 AI 看的工作说明（分发员本体）
+├── reference/                # 用到时才读的说明：重建索引、笔记格式、全网找技能
 ├── scripts/index_skills.py   # 扫描脚本（Python 3 标准库，零依赖）
 ├── assets/skills-map.html    # 技能地图的网页模板
 ├── tests/                    # 测试：python -m unittest discover -s tests
@@ -226,6 +237,11 @@ skill-dispatcher/
 ```
 
 ## 更新记录
+
+- **v0.5.0（2026-12-09）**：省 token（学 agent-token-saver-skill-router 的精简输出、鲸言管家的小说明书）
+  - SKILL.md 只留每次都要用的分发流程，从约 4,600 token 降到约 1,600；重建索引、笔记格式、全网找技能挪到 `reference/`，用到时才读。
+  - 新增 `--peek 技能名`：几百字看清一个技能（用途、章节、开头、脚本、路径），代替"读开头 60 行"（原来每个 1 千到 5 千 token）。
+  - `--find` 默认 6 条、每条两行、不带路径，从约 840 降到约 360 token。
 
 - **v0.4.0（2026-12-09）**：借鉴鲸言 Skill 管家的两个想法
   - 使用次数：重建索引时统计每个技能在几段本机对话里用过，显示在索引、技能地图和 `--find` 结果里；拿不准时作参考，最多加两成分。
