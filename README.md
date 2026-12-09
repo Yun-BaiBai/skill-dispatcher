@@ -29,9 +29,26 @@
 - **一张看得见的技能地图**：建索引时顺便生成 `SKILLS-MAP.html`，双击就能在浏览器里搜你装的所有技能。
 - **顺手体检**：同名的技能、断掉的链接、缺 `SKILL.md` 的文件夹，建索引时一并告诉你。
 
-支持 **Claude Code**、**Codex**、**Gemini CLI**、**Cursor**，以及任何能读 `SKILL.md` 的 AI 工具。只需要 Python 3，零依赖。
+支持 **Claude Code**、**Codex**、**Gemini CLI**、**Cursor**、**Trae** 等，任何能读 `SKILL.md` 的 AI 工具都行。只需要 Python 3，零依赖。
 
-## 三步装好
+## 一步装好：把这段话发给你的 AI
+
+不用记命令。复制下面这段，发给你平时用的 AI，它知道自己的技能文件夹和规则文件在哪，会自己装好：
+
+```text
+请帮我安装 skill-dispatcher 技能：https://github.com/Yun-BaiBai/skill-dispatcher
+1. 把这个仓库下载到你的全局技能文件夹，文件夹名用 skill-dispatcher。没有 git 就下载 ZIP 解压。
+2. 把下面这一行加进你的全局规则文件（比如 CLAUDE.md、AGENTS.md、GEMINI.md，或者设置里的用户规则）：
+接到任务时，如果技能列表里没有一眼对口的技能、或者拿不准该用哪个，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引；走了这个流程，就在动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。
+3. 按它 SKILL.md 里的说明重建技能索引，告诉我一共有多少技能、哪些没装好、技能地图在哪里。
+如果你不支持技能（SKILL.md），直接告诉我，不要硬装。
+```
+
+装好后重新打开一次 AI 工具，规则才会生效。以后正常干活就行；装了新技能，对它说"重建技能索引"。
+
+## 想自己动手装
+
+不想交给 AI，或者想知道它具体做了什么，就照下面三步来。
 
 ### 1. 把文件夹放进技能目录
 
@@ -42,7 +59,7 @@
 | Gemini CLI | `~/.gemini/skills/` | `%USERPROFILE%\.gemini\skills\` |
 | Cursor | `~/.cursor/skills/` | `%USERPROFILE%\.cursor\skills\` |
 
-以 Claude Code 为例：
+别的工具放进它自己的技能文件夹即可；不确定在哪，问它一句。以 Claude Code 为例：
 
 ```bash
 # macOS / Linux
@@ -198,6 +215,7 @@ skill-dispatcher/
 
 ## 更新记录
 
+- **v0.5.3（2026-12-10）**：安装改成一段提示词，复制给 AI 就能装，不再按工具一个个写命令；说清介绍页（在网上）和技能地图（在你电脑上）的区别；示例换成通用的任务
 - **v0.5.2（2026-12-10）**：介绍页和技能地图有了英文版
 - **v0.5.1（2026-12-09）**：白盒检查后的修复
   - 技能说明里藏着看不见的字符（Unicode Tags、零宽、方向控制符）时，AI 会读到人看不见的指令。现在建索引时把这些字符去掉，并在索引、技能地图、`--find`、`--peek` 里标 ⚠含隐藏字符，SKILL.md 要求直接放下并告诉用户。

@@ -29,9 +29,26 @@ Skill Dispatcher does not install new skills. It makes the ones you already have
 - **A skills map you can see.** Building the index also writes `SKILLS-MAP.html`, a local page to search everything you have installed.
 - **Health check.** Duplicate names, broken links and folders without a `SKILL.md` are reported on every rebuild.
 
-Works with Claude Code, Codex, Gemini CLI, Cursor and any agent that reads `SKILL.md`. Needs only Python 3, no other dependencies.
+Works with Claude Code, Codex, Gemini CLI, Cursor, Trae and any other agent that reads `SKILL.md`. Needs only Python 3, no other dependencies.
 
-## Install (3 steps)
+## Install in one step: send this to your agent
+
+No commands to remember. Copy this and send it to the AI tool you use; it knows where its own skills folder and instructions file are, and installs it itself:
+
+```text
+Please install the skill-dispatcher skill: https://github.com/Yun-BaiBai/skill-dispatcher
+1. Download this repository into your global skills folder, in a folder named skill-dispatcher. Without git, download the ZIP and unzip it.
+2. Add this line to your global instructions file (for example CLAUDE.md, AGENTS.md, GEMINI.md, or the user rules in your settings):
+When starting a task and no skill in your list is an obvious fit, or you are unsure which one applies, read skill-dispatcher's SKILL.md and follow its routine to search the skill index; when you do, say which skills you will use before starting and log the result in its SKILLS-NOTES.md.
+3. Rebuild the skill index as its SKILL.md describes, then tell me how many skills I have, which look broken, and where the skills map is.
+If you do not support skills (SKILL.md), just tell me instead of forcing it.
+```
+
+Restart your AI tool once afterwards so the rule takes effect. Then work as usual; after installing new skills, say "rebuild the skills index".
+
+## Installing it yourself
+
+If you would rather not hand it to the agent, or want to see exactly what it does, follow these three steps.
 
 ### 1. Put the folder in your skills directory
 
@@ -41,6 +58,8 @@ Works with Claude Code, Codex, Gemini CLI, Cursor and any agent that reads `SKIL
 | Codex / generic | `~/.agents/skills/` | `%USERPROFILE%\.agents\skills\` |
 | Gemini CLI | `~/.gemini/skills/` | `%USERPROFILE%\.gemini\skills\` |
 | Cursor | `~/.cursor/skills/` | `%USERPROFILE%\.cursor\skills\` |
+
+For other tools, use their own skills folder; if unsure, ask the agent.
 
 ```bash
 git clone https://github.com/Yun-BaiBai/skill-dispatcher ~/.claude/skills/skill-dispatcher

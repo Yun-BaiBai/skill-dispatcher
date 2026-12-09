@@ -212,7 +212,7 @@ mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padd
     <div class="top">
       <label class="search">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="想做什么？比如 PPT、小红书、剪视频" aria-label="搜索技能" data-tp="placeholder">
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="想做什么？比如 PPT、写文案、剪视频" aria-label="搜索技能" data-tp="placeholder">
         <kbd aria-hidden="true">/</kbd>
       </label>
       <div class="hints" id="hints"><span data-t="try">试试</span>
@@ -244,13 +244,13 @@ const STRINGS = {
     pageTitle: "我的技能地图 · skill-dispatcher", title: "我的技能地图", skills: "个技能", sources: "个来源",
     attention: "需要留意", sourcesHead: "来源",
     sideFoot: '由 <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> 生成，只存在你自己的电脑上。装了新技能，对 AI 说“重建技能索引”，这张地图会一起更新。',
-    placeholder: "想做什么？比如 PPT、小红书、剪视频", searchLabel: "搜索技能", try: "试试",
+    placeholder: "想做什么？比如 PPT、写文案、剪视频", searchLabel: "搜索技能", try: "试试",
     emptyHead: "没有找到相关技能",
     emptyBody: "换个说法试试，比如把“演示文稿”换成“PPT”或“slides”。库里确实没有，就让 AI 直接做，或者去找一个对口的技能装上。",
     noData: "没有读到技能数据。请对 AI 说“重建技能索引”重新生成这个页面。",
     generated: "生成于 ", usage: (n) => "；使用次数来自本机 " + n + " 段对话",
     all: "全部", problems: "没装好", dups: "同名技能", groups: (n) => n + " 组", hidden: "含隐藏字符",
-    chips: ["PPT", "小红书", "视频", "设计", "代码审查", "PDF", "表格"],
+    chips: ["PPT", "写文案", "视频", "设计", "代码审查", "PDF", "表格"],
     found: (n) => "找到 " + n + " 个", total: (n) => "共 " + n + " 个",
     brokenHead: "断掉的链接", brokenBody: "指向的文件夹已经不存在，这些技能现在用不了。",
     withoutHead: "没找到 SKILL.md 的文件夹", withoutBody: "可能没装完整，或者文件被删了。",

@@ -161,6 +161,13 @@ ol.steps > li::before { content: counter(s); font-size: 48px; font-weight: 800; 
 .cmd { display: flex; gap: 12px; align-items: center; background: var(--indigo); color: var(--on-indigo); border-radius: 12px; padding: 6px 6px 6px 18px; max-width: 760px; }
 .cmd pre { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; padding: 8px 0; }
 .alt { margin-top: 14px; font-size: 15px; color: var(--muted); }
+.prompt { background: var(--indigo); color: var(--on-indigo); border-radius: 16px; padding: 22px 24px; display: grid; gap: 16px; }
+.prompt pre { margin: 0; font-size: 15px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; font-family: inherit; }
+.prompt .copy { justify-self: start; }
+.after { color: var(--muted); margin-top: 18px; max-width: 46em; }
+.manual { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 22px; }
+.manual > summary { cursor: pointer; font-size: 18px; font-weight: 700; color: var(--indigo); width: fit-content; }
+.manual > p { color: var(--muted); margin: 10px 0 24px; max-width: 46em; }
 .alt summary { cursor: pointer; color: var(--indigo); text-decoration: underline; text-underline-offset: .22em; width: fit-content; }
 .alt ol { margin: 10px 0 0; padding-left: 22px; }
 .steps code.inline { background: var(--indigo-soft); border-radius: 5px; padding: 1px 6px; font-size: .88em; color: var(--ink); }
@@ -231,11 +238,11 @@ footer.site p { color: var(--muted); }
         <h1><span class="line">装过的技能，</span><span class="line">让 AI <em>都用上</em></span></h1>
         <p class="lede">Skill Dispatcher（技能分发员）本身也是一个技能。装上它，AI 会先给你所有已装技能建一张索引；每个任务先查索引，挑出对口的技能，告诉你打算怎么用，再动手。</p>
         <div class="get">
-          <code id="hero-cmd">git clone https://github.com/Yun-BaiBai/skill-dispatcher ~/.claude/skills/skill-dispatcher</code>
-          <button class="copy" type="button" data-copy-from="hero-cmd">复制</button>
+          <code id="hero-cmd">请帮我安装 skill-dispatcher 技能：https://github.com/Yun-BaiBai/skill-dispatcher …</code>
+          <button class="copy" type="button" data-copy-from="install-prompt">复制安装提示词</button>
         </div>
-        <p class="step-note">这是三步里的第一步，装完还要<a href="#install">加一行规矩、建一次索引</a>。</p>
-        <p class="more"><a href="#install">其他工具和系统的装法</a><a href="#map">看技能地图示例</a></p>
+        <p class="step-note">复制后发给你的 AI（Claude Code、Codex、Cursor 等都行），它会自己装好。<a href="#install">看完整提示词</a></p>
+        <p class="more"><a href="#map">看技能地图示例</a><a href="https://github.com/Yun-BaiBai/skill-dispatcher">在 GitHub 上看源码</a></p>
       </div>
 
       <div class="desk" aria-label="分发演示">
@@ -243,7 +250,7 @@ footer.site p { color: var(--muted); }
           <span class="lab">任务</span>
           <button class="task" type="button" aria-pressed="true" data-demo="0">做季度汇报 PPT</button>
           <button class="task" type="button" aria-pressed="false" data-demo="1">剪短视频发抖音</button>
-          <button class="task" type="button" aria-pressed="false" data-demo="2">写小红书文案</button>
+          <button class="task" type="button" aria-pressed="false" data-demo="2">表格做成图表</button>
         </div>
         <div class="wall-box">
           <p class="status" id="status" aria-live="polite">在 1613 个技能里搜：PPT、幻灯片、slides、pptx</p>
@@ -308,7 +315,7 @@ footer.site p { color: var(--muted); }
   <div class="wrap">
     <div class="head">
       <h2>建完索引，你会多一张技能地图</h2>
-      <p>一个本地网页，双击就能打开。按想做的事搜索，看每个技能管什么、装在哪，哪些没装好。下面就是那 1613 个技能的地图，可以直接搜。</p>
+      <p>你现在看的是放在网上的介绍页。装好分发员、建完索引以后，它会在<strong>你自己的电脑上</strong>另外生成一个网页：技能地图，只列你装的技能，不上传，双击就能打开。按想做的事搜索，看每个技能管什么、装在哪、哪些没装好。下面是用那个 1613 个技能的测试库生成的示例，可以直接搜。</p>
     </div>
     <div class="frame">
       <iframe src="demo.html?lang=zh" title="技能地图示例" loading="lazy"></iframe>
@@ -320,9 +327,22 @@ footer.site p { color: var(--muted); }
 <section class="install" id="install">
   <div class="wrap">
     <div class="head">
-      <h2>三步装好</h2>
-      <p>不用会编程。选好你用的工具和电脑系统，下面的命令会跟着变。</p>
+      <h2>一步装好</h2>
+      <p>把下面这段话复制给你的 AI 就行，不用会编程，也不用记命令。Claude Code、Codex、Gemini CLI、Cursor、Trae 这些支持技能（SKILL.md）的 AI 工具都能用：它知道自己的技能文件夹和规则文件在哪，会自己装好。</p>
     </div>
+    <div class="prompt">
+      <pre id="install-prompt">请帮我安装 skill-dispatcher 技能：https://github.com/Yun-BaiBai/skill-dispatcher
+1. 把这个仓库下载到你的全局技能文件夹，文件夹名用 skill-dispatcher。没有 git 就下载 ZIP 解压。
+2. 把下面这一行加进你的全局规则文件（比如 CLAUDE.md、AGENTS.md、GEMINI.md，或者设置里的用户规则）：
+接到任务时，如果技能列表里没有一眼对口的技能、或者拿不准该用哪个，先读 skill-dispatcher 的 SKILL.md，按它的流程查技能索引；走了这个流程，就在动手前说清用哪些技能，做完在它的 SKILLS-NOTES.md 记一笔。
+3. 按它 SKILL.md 里的说明重建技能索引，告诉我一共有多少技能、哪些没装好、技能地图在哪里。
+如果你不支持技能（SKILL.md），直接告诉我，不要硬装。</pre>
+      <button class="copy" type="button" data-copy-from="install-prompt">复制</button>
+    </div>
+    <p class="after">装好后重新打开一次 AI 工具，那一行规则才会生效。以后正常干活就行；装了新技能，对它说"重建技能索引"。</p>
+    <details class="manual">
+      <summary>想自己动手装？</summary>
+      <p>不想交给 AI，或者想知道它具体做了什么，就照下面三步来。选好工具和系统，命令会跟着变。</p>
     <div class="pick-row">
       <div><span class="lab">我用</span>
         <span class="seg" id="pick-tool" role="group" aria-label="选择工具">
@@ -370,6 +390,7 @@ footer.site p { color: var(--muted); }
         </div>
       </li>
     </ol>
+    </details>
   </div>
 </section>
 
@@ -420,7 +441,7 @@ footer.site p { color: var(--muted); }
 <script>
 (function () {
   "use strict";
-  const WALL = /*__WALL__*/["mcp-builder", "contact-center/web", "canopy-part-title", "public-relations", "afk", "pptx", "faceswap", "deal-signals", "review-contract", "debugging-executions", "fal-tryon", "core", "impeccable-design-polish", "changelog-video", "html-ppt-retro-quarterly-review", "consistency-check", "pr-name", "copy-editing", "patch-edit", "video-download", "audio-jingle", "figcraft", "xy-sync", "humanize-ppt", "mockup-device-3d", "get-pr-comments", "motion-graphics", "ai-video-gen", "daily-briefing", "shipping-build-artifacts", "slides", "huashu-keynote-black", "probing-first-try-use", "frame-macos-notification", "card-xiaohongshu", "orbit-github", "motion-claude-design-team", "pipeline-review", "html-ppt-presenter-mode", "zoom-video-sdk-android", "asset-spec", "ffmpeg-skill", "sequence-load", "next-step", "schedule-meeting", "od-next-strategy", "lottie-bodymovin", "video-edit", "html-ppt", "what-did-i-get-done", "ui-animation", "virtual-agent/ios", "copywriting", "xy-human-touch", "seo-cluster", "youtube-clipper", "venice-video", "chief-of-staff", "xy-publish-guard", "incident-response", "webgl-depth-gallery", "remotion-markup", "perf-profile", "aitoearn", "rep-context", "managing-content", "nullable-new-params", "html-ppt-zhangzara-playful", "html-ppt-course-module", "gemini-omni", "xy-rednote-title", "create-image-campaign", "project-stage-detect", "od-nextjs-export", "azure-text-to-speech", "balance-check", "od-new-generation", "refine-critique-loop", "self-improve", "draft-outreach", "od-plugin-publish-github", "n8n:backend-docs-refresh", "upgrade-caniuse", "deck-guizang-editorial", "huashu-bento-insight", "frontend-skill", "chrome-extensions", "payroll-prep", "threejs-geometry", "skillify", "critique-theater", "test-driven-development", "create-viz", "writing-fragments", "design-handoff", "why", "generating-images", "update-version", "context7-cli", "motion-design", "n8n:public-api", "design-mcp-workflow", "video-downloader", "huashu-golden-circle", "zoom-video-sdk-unity", "figma-generate-library", "video-toolkit", "omc-review", "pdf", "using-superpowers", "interface-review", "drydock", "timeline-layout-reveal", "html-ppt-zhangzara-mat", "deepinit", "qa-plan", "variant", "onboard", "better-interface", "agent-doc-discipline", "configure-notifications", "checkout", "kami-deck", "dating-web", "debug-zoom", "brainstorm", "diagram", "reconciliation", "reverse-any-video", "settings", "xy-term-crack", "gif-sticker-maker", "aso", "hr-onboarding", "fal-3d", "story-done", "emil-design-eng", "team-okrs", "vertical-slice", "xy-close", "xy-replica", "design-brief", "release", "n8n:create-skill", "offers", "write-query", "setup-pre-commit", "image-enhancer", "n8n:protect-endpoints", "explain-interface", "setup-engine", "zoom-meeting-sdk-web", "architecture-decision", "n8n:experiments", "threejs-lighting", "mailcraft", "guideline-generation", "pricing", "docs-page", "brand-review", "finance-report", "pr", "deck-open-slide-canvas", "team-level", "speech-to-text", "figma-extract", "performance-review", "triaging-external-prs", "marketing-loops", "inbox-sweep", "html-ppt-tech-sharing", "8-bit-orbit-video-template", "hyperframes-animation", "n8n:human-like-code-review", "day-one-patch", "resume-modern", "html-ppt-weekly-report", "seo-page", "cash-flow-snapshot", "milestone-review", "dashscope", "financial-statements", "contact-widget", "wordcraft", "popups", "seo-competitor-pages", "blast-radius", "user-research", "xy-dispatch", "huashu-takram-soft-tech", "zoom-meeting-sdk-electron", "best-in-world-strategy", "vfx-text-cursor", "intent", "add-new-package", "html-ppt-zhangzara-coral", "project-settings", "video-translate", "agent-token-saver", "card-twitter", "website-to-video", "composing-videos", "seo-ecommerce", "academy-guide", "pptx-html-fidelity-audit", "account-tiering", "webgl-liquid-metal", "seo-bing", "better-ui", "craft-anything", "color-expert", "studio-mode", "bro", "weekly-wrap", "zoom-mcp/whiteboard", "social-spotify-card", "state-machine", "ad-creative", "gsap-scrolltrigger", "memory-management", "smb-onboard", "pose-library-design", "upload-r2", "html-ppt-zhangzara-grove", "hps-bauhaus", "contact-center/ios", "music-to-video", "data-visualization", "scribe", "weekly-prep-brief", "ecommerce-image-workflow", "gsap-frameworks", "waitlist-page", "cro", "stitch-loop", "data-context-extractor", "image-creation", "login-flow", "virtual-agent/android", "n8n:node-add-oauth", "prototype", "video", "hps-true-blueprint", "x-research", "avatar-video", "xy-newbie", "wireframe-greybox", "test-flakiness", "hotfix", "tax-prep", "close-month", "editing-images", "better-accessibility", "hyperframes", "skill-creator", "remotion", "screenshot", "imagen", "style-sampling", "threejs-loaders", "n8n:conventions", "grow-pipeline", "asset-audit", "desk-risk-limits", "extracting-thumbnails", "Beta Skill", "sql-queries", "loft", "flux-best-practices", "stakeholder-map", "ux-review"];
+  const WALL = /*__WALL__*/["data-report", "frame-data-chart-nyt", "social-media-matrix-tracker-template", "xy-card", "mcp-builder", "contact-center/web", "canopy-part-title", "public-relations", "afk", "pptx", "faceswap", "deal-signals", "review-contract", "debugging-executions", "fal-tryon", "core", "impeccable-design-polish", "changelog-video", "html-ppt-retro-quarterly-review", "consistency-check", "pr-name", "copy-editing", "patch-edit", "video-download", "audio-jingle", "figcraft", "xy-sync", "humanize-ppt", "mockup-device-3d", "get-pr-comments", "motion-graphics", "ai-video-gen", "daily-briefing", "shipping-build-artifacts", "slides", "huashu-keynote-black", "probing-first-try-use", "frame-macos-notification", "card-xiaohongshu", "orbit-github", "motion-claude-design-team", "pipeline-review", "html-ppt-presenter-mode", "zoom-video-sdk-android", "asset-spec", "ffmpeg-skill", "sequence-load", "next-step", "schedule-meeting", "od-next-strategy", "lottie-bodymovin", "video-edit", "html-ppt", "what-did-i-get-done", "ui-animation", "virtual-agent/ios", "copywriting", "xy-human-touch", "seo-cluster", "youtube-clipper", "venice-video", "chief-of-staff", "xy-publish-guard", "incident-response", "webgl-depth-gallery", "remotion-markup", "perf-profile", "aitoearn", "rep-context", "managing-content", "nullable-new-params", "html-ppt-zhangzara-playful", "html-ppt-course-module", "gemini-omni", "xy-rednote-title", "create-image-campaign", "project-stage-detect", "od-nextjs-export", "azure-text-to-speech", "balance-check", "od-new-generation", "refine-critique-loop", "self-improve", "draft-outreach", "od-plugin-publish-github", "n8n:backend-docs-refresh", "upgrade-caniuse", "deck-guizang-editorial", "huashu-bento-insight", "frontend-skill", "chrome-extensions", "payroll-prep", "threejs-geometry", "skillify", "critique-theater", "test-driven-development", "create-viz", "writing-fragments", "design-handoff", "why", "generating-images", "update-version", "context7-cli", "motion-design", "n8n:public-api", "design-mcp-workflow", "video-downloader", "huashu-golden-circle", "zoom-video-sdk-unity", "figma-generate-library", "video-toolkit", "omc-review", "pdf", "using-superpowers", "interface-review", "drydock", "timeline-layout-reveal", "html-ppt-zhangzara-mat", "deepinit", "qa-plan", "variant", "onboard", "better-interface", "agent-doc-discipline", "configure-notifications", "checkout", "kami-deck", "dating-web", "debug-zoom", "brainstorm", "diagram", "reconciliation", "reverse-any-video", "settings", "xy-term-crack", "gif-sticker-maker", "aso", "hr-onboarding", "fal-3d", "story-done", "emil-design-eng", "team-okrs", "vertical-slice", "xy-close", "xy-replica", "design-brief", "release", "n8n:create-skill", "offers", "write-query", "setup-pre-commit", "image-enhancer", "n8n:protect-endpoints", "explain-interface", "setup-engine", "zoom-meeting-sdk-web", "architecture-decision", "n8n:experiments", "threejs-lighting", "mailcraft", "guideline-generation", "pricing", "docs-page", "brand-review", "finance-report", "pr", "deck-open-slide-canvas", "team-level", "speech-to-text", "figma-extract", "performance-review", "triaging-external-prs", "marketing-loops", "inbox-sweep", "html-ppt-tech-sharing", "8-bit-orbit-video-template", "hyperframes-animation", "n8n:human-like-code-review", "day-one-patch", "resume-modern", "html-ppt-weekly-report", "seo-page", "cash-flow-snapshot", "milestone-review", "dashscope", "financial-statements", "contact-widget", "wordcraft", "popups", "seo-competitor-pages", "blast-radius", "user-research", "xy-dispatch", "huashu-takram-soft-tech", "zoom-meeting-sdk-electron", "best-in-world-strategy", "vfx-text-cursor", "intent", "add-new-package", "html-ppt-zhangzara-coral", "project-settings", "video-translate", "agent-token-saver", "card-twitter", "website-to-video", "composing-videos", "seo-ecommerce", "academy-guide", "pptx-html-fidelity-audit", "account-tiering", "webgl-liquid-metal", "seo-bing", "better-ui", "craft-anything", "color-expert", "studio-mode", "bro", "weekly-wrap", "zoom-mcp/whiteboard", "social-spotify-card", "state-machine", "ad-creative", "gsap-scrolltrigger", "memory-management", "smb-onboard", "pose-library-design", "upload-r2", "html-ppt-zhangzara-grove", "hps-bauhaus", "contact-center/ios", "music-to-video", "data-visualization", "scribe", "weekly-prep-brief", "ecommerce-image-workflow", "gsap-frameworks", "waitlist-page", "cro", "stitch-loop", "data-context-extractor", "image-creation", "login-flow", "virtual-agent/android", "n8n:node-add-oauth", "prototype", "video", "hps-true-blueprint", "x-research", "avatar-video", "xy-newbie", "wireframe-greybox", "test-flakiness", "hotfix", "tax-prep", "close-month", "editing-images", "better-accessibility", "hyperframes", "skill-creator", "remotion", "screenshot", "imagen", "style-sampling", "threejs-loaders", "n8n:conventions", "grow-pipeline", "asset-audit", "desk-risk-limits", "extracting-thumbnails", "Beta Skill", "sql-queries", "loft", "flux-best-practices", "stakeholder-map", "ux-review"];
   const DEMOS = [
     {
       status: ["在 1613 个技能里搜：PPT、幻灯片、slides、pptx", "看了 4 个候选的开头", "选定 1 个，放下 3 个"],
@@ -437,11 +458,11 @@ footer.site p { color: var(--muted); }
       say: "用 <b>ffmpeg-skill</b> 剪辑并导出竖屏版，发之前用 <b>xy-publish-guard</b> 查标题和字幕的违规风险。发布要登录账号，你自己来。请先把素材、时长和风格发给我。"
     },
     {
-      status: ["在 1613 个技能里搜：小红书、文案、标题、种草", "标题有对口技能，正文起草没有", "选定 2 个，正文我直接写"],
-      hit: /xhs|xiaohongshu|rednote|copywrit|human|social|title/i,
-      look: ["xy-rednote-title", "card-xiaohongshu", "copywriting", "xy-publish-guard"],
-      pick: ["xy-rednote-title", "xy-publish-guard"],
-      say: "标题用 <b>xy-rednote-title</b> 出几个备选；正文库里没有专门的技能，我直接写；写完用 <b>xy-publish-guard</b> 查功效宣称是否违规。请先告诉我产品名、核心成分和卖点。"
+      status: ["在 1613 个技能里搜：表格、数据、图表、chart", "看了 4 个候选：有两个是视频和社媒模板", "选定 1 个，放下 3 个"],
+      hit: /chart|data|report|xlsx|excel|viz|sql/i,
+      look: ["frame-data-chart-nyt", "data-report", "social-media-matrix-tracker-template", "xy-card"],
+      pick: ["data-report"],
+      say: "用 <b>data-report</b> 把表格做成一页图表报告，打开就能看、能分享。请先把表格发给我，再说说最想看哪几项对比。"
     }
   ];
 
@@ -527,7 +548,6 @@ footer.site p { color: var(--muted); }
     document.getElementById("s1-cmd").textContent = clone(t);
     document.getElementById("s1-dir").textContent = os === "win" ? t.win : t.mac;
     document.getElementById("s2-text").innerHTML = t.rule;
-    document.getElementById("hero-cmd").textContent = clone(TOOLS.claude);
     document.querySelectorAll("#pick-tool button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === tool)));
     document.querySelectorAll("#pick-os button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === os)));
   }
@@ -538,7 +558,8 @@ footer.site p { color: var(--muted); }
   // ---------- copy
   document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", () => {
     const text = document.getElementById(b.dataset.copyFrom).textContent;
-    const done = () => { b.textContent = "已复制"; b.classList.add("done"); setTimeout(() => { b.textContent = "复制"; b.classList.remove("done"); }, 1500); };
+    const label = b.dataset.label || (b.dataset.label = b.textContent);
+    const done = () => { b.textContent = "已复制"; b.classList.add("done"); setTimeout(() => { b.textContent = label; b.classList.remove("done"); }, 1500); };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => {});
     else {
       const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
