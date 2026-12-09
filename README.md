@@ -13,6 +13,8 @@
 ![零依赖](https://img.shields.io/badge/依赖-零-2c3c86)
 [![MIT](https://img.shields.io/badge/license-MIT-e3b65a)](LICENSE)
 [![skills.sh](https://img.shields.io/badge/skills.sh-npx%20skills%20add-111111.svg)](https://www.skills.sh/yun-baibai/skill-dispatcher/skill-dispatcher)
+[![LobeHub](https://img.shields.io/badge/LobeHub-Skills%20Market-6366F1.svg)](https://lobehub.com/skills/yun-baibai-skill-dispatcher)
+[![ClawHub](https://img.shields.io/badge/ClawHub-v0.7.1-EA580C.svg)](https://clawhub.ai/Yun-BaiBai/skill-dispatcher-index)
 
 <img src="docs/images/landing-hero.png" alt="首屏演示：在一面技能名墙里挑出对口的技能" width="900">
 

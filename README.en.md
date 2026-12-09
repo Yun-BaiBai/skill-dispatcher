@@ -13,6 +13,8 @@ It indexes every skill you have installed. Before each task, the AI checks the i
 ![zero dependencies](https://img.shields.io/badge/dependencies-zero-2c3c86)
 [![MIT](https://img.shields.io/badge/license-MIT-e3b65a)](LICENSE)
 [![skills.sh](https://img.shields.io/badge/skills.sh-npx%20skills%20add-111111.svg)](https://www.skills.sh/yun-baibai/skill-dispatcher/skill-dispatcher)
+[![LobeHub](https://img.shields.io/badge/LobeHub-Skills%20Market-6366F1.svg)](https://lobehub.com/skills/yun-baibai-skill-dispatcher)
+[![ClawHub](https://img.shields.io/badge/ClawHub-v0.7.1-EA580C.svg)](https://clawhub.ai/Yun-BaiBai/skill-dispatcher-index)
 
 <img src="docs/images/landing-hero-en.png" alt="Hero demo: picking the right skill out of a wall of installed skills" width="900">
 
