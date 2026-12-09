@@ -12,6 +12,7 @@ It indexes every skill you have installed. Before each task, the AI checks the i
 ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-2c3c86)
 ![zero dependencies](https://img.shields.io/badge/dependencies-zero-2c3c86)
 [![MIT](https://img.shields.io/badge/license-MIT-e3b65a)](LICENSE)
+[![skills.sh](https://img.shields.io/badge/skills.sh-npx%20skills%20add-111111.svg)](https://www.skills.sh/yun-baibai/skill-dispatcher/skill-dispatcher)
 
 <img src="docs/images/landing-hero-en.png" alt="Hero demo: picking the right skill out of a wall of installed skills" width="900">
 
@@ -51,6 +52,14 @@ Restart your AI tool once afterwards so the rule takes effect. Then work as usua
 If you would rather not hand it to the agent, or want to see exactly what it does, follow these three steps.
 
 ### 1. Put the folder in your skills directory
+
+**Recommended (one command across agents via `skills.sh`):**
+
+```bash
+npx skills add Yun-BaiBai/skill-dispatcher
+```
+
+Or place the folder manually in your tool's skills directory:
 
 | Tool | macOS / Linux | Windows |
 | --- | --- | --- |

@@ -12,6 +12,7 @@
 ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-2c3c86)
 ![零依赖](https://img.shields.io/badge/依赖-零-2c3c86)
 [![MIT](https://img.shields.io/badge/license-MIT-e3b65a)](LICENSE)
+[![skills.sh](https://img.shields.io/badge/skills.sh-npx%20skills%20add-111111.svg)](https://www.skills.sh/yun-baibai/skill-dispatcher/skill-dispatcher)
 
 <img src="docs/images/landing-hero.png" alt="首屏演示：在一面技能名墙里挑出对口的技能" width="900">
 
@@ -51,6 +52,14 @@
 不想交给 AI，或者想知道它具体做了什么，就照下面三步来。
 
 ### 1. 把文件夹放进技能目录
+
+**推荐（一行命令跨工具安装，通过 `skills.sh`）：**
+
+```bash
+npx skills add Yun-BaiBai/skill-dispatcher
+```
+
+也可以手动把仓库放进对应工具的技能目录：
 
 | 工具 | macOS / Linux | Windows |
 | --- | --- | --- |
