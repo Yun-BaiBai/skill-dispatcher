@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-langs="zh en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -190,40 +190,40 @@ mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padd
   <aside>
     <div class="brand">
       <svg class="logo" width="24" height="24" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7"/><path d="M8 10h8M8 15h14M8 20h6" stroke-width="2.2" stroke-linecap="round"/><circle cx="21" cy="10" r="2.4"/></svg>
-      我的技能地图
+      <span data-t="title">我的技能地图</span>
     </div>
     <div class="stats">
-      <div class="stat"><b id="n-skills">0</b><span>个技能</span></div>
-      <div class="stat"><b id="n-repos">0</b><span>个来源</span></div>
+      <div class="stat"><b id="n-skills">0</b><span data-t="skills">个技能</span></div>
+      <div class="stat"><b id="n-repos">0</b><span data-t="sources">个来源</span></div>
     </div>
     <p class="gen" id="gen"></p>
     <div class="group" id="health-group" hidden>
-      <h2>需要留意</h2>
+      <h2 data-t="attention">需要留意</h2>
       <ul id="health"></ul>
     </div>
     <div class="group sources">
-      <h2>来源</h2>
+      <h2 data-t="sourcesHead">来源</h2>
       <ul id="sources"></ul>
     </div>
-    <p class="side-foot">由 <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> 生成，只存在你自己的电脑上。装了新技能，对 AI 说“重建技能索引”，这张地图会一起更新。</p>
+    <p class="side-foot" data-th="sideFoot">由 <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> 生成，只存在你自己的电脑上。装了新技能，对 AI 说“重建技能索引”，这张地图会一起更新。</p>
   </aside>
 
   <main>
     <div class="top">
       <label class="search">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="想做什么？比如 PPT、小红书、剪视频" aria-label="搜索技能">
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="想做什么？比如 PPT、小红书、剪视频" aria-label="搜索技能" data-tp="placeholder">
         <kbd aria-hidden="true">/</kbd>
       </label>
-      <div class="hints" id="hints">试试
+      <div class="hints" id="hints"><span data-t="try">试试</span>
         <span class="count" id="count" aria-live="polite"></span>
       </div>
     </div>
     <div class="notice" id="notice" hidden></div>
     <ol class="list" id="list"></ol>
     <div class="empty" id="empty" hidden>
-      <h2>没有找到相关技能</h2>
-      <p>换个说法试试，比如把“演示文稿”换成“PPT”或“slides”。库里确实没有，就让 AI 直接做，或者去找一个对口的技能装上。</p>
+      <h2 data-t="emptyHead">没有找到相关技能</h2>
+      <p data-t="emptyBody">换个说法试试，比如把“演示文稿”换成“PPT”或“slides”。库里确实没有，就让 AI 直接做，或者去找一个对口的技能装上。</p>
     </div>
     <button class="more" id="more" type="button" hidden></button>
     <p class="foot" id="foot"></p>
@@ -233,6 +233,71 @@ mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padd
 <script>
 const DATA = /*__SKILLS_DATA__*/null;
 
+// Interface language: ?lang=zh|en, else the browser's language.
+const LANG = (function () {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (q === "zh" || q === "en") return q;
+  return /^zh/i.test(navigator.language || "") ? "zh" : "en";
+})();
+const STRINGS = {
+  zh: {
+    pageTitle: "我的技能地图 · skill-dispatcher", title: "我的技能地图", skills: "个技能", sources: "个来源",
+    attention: "需要留意", sourcesHead: "来源",
+    sideFoot: '由 <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> 生成，只存在你自己的电脑上。装了新技能，对 AI 说“重建技能索引”，这张地图会一起更新。',
+    placeholder: "想做什么？比如 PPT、小红书、剪视频", searchLabel: "搜索技能", try: "试试",
+    emptyHead: "没有找到相关技能",
+    emptyBody: "换个说法试试，比如把“演示文稿”换成“PPT”或“slides”。库里确实没有，就让 AI 直接做，或者去找一个对口的技能装上。",
+    noData: "没有读到技能数据。请对 AI 说“重建技能索引”重新生成这个页面。",
+    generated: "生成于 ", usage: (n) => "；使用次数来自本机 " + n + " 段对话",
+    all: "全部", problems: "没装好", dups: "同名技能", groups: (n) => n + " 组", hidden: "含隐藏字符",
+    chips: ["PPT", "小红书", "视频", "设计", "代码审查", "PDF", "表格"],
+    found: (n) => "找到 " + n + " 个", total: (n) => "共 " + n + " 个",
+    brokenHead: "断掉的链接", brokenBody: "指向的文件夹已经不存在，这些技能现在用不了。",
+    withoutHead: "没找到 SKILL.md 的文件夹", withoutBody: "可能没装完整，或者文件被删了。",
+    fixHint: "怎么修：重新安装这些技能，或者删掉失效的链接；修好后对 AI 说“重建技能索引”，这里就会清空。",
+    more: (n, rest) => "再显示 " + n + " 个，还剩 " + rest + " 个",
+    noDesc: "作者没写说明，AI 用到时会读正文",
+    flagHidden: "隐藏字符", flagFav: "首选", flagDup: "同名",
+    used: (n) => "用过 " + n + " 次", last: (d) => "，最近 " + d, usedShared: "（同名技能合计）", neverUsed: "没用过",
+    sub: "子技能，按路径读",
+    say: (name) => "用 " + name + " 技能帮我……", howTo: "怎么用", tellAI: (say) => "对 AI 说：“" + say + "”",
+    copy: "复制", copied: "已复制", where: "文件位置", copiesHead: "相同拷贝",
+    copiesBody: (n) => "另有 " + n + " 份内容完全相同的拷贝，已合并", keywords: "关键词", join: "、",
+    scanned: "扫描目录：",
+  },
+  en: {
+    pageTitle: "My skills map · skill-dispatcher", title: "My skills map", skills: "skills", sources: "sources",
+    attention: "Needs attention", sourcesHead: "Sources",
+    sideFoot: 'Made by <a href="https://github.com/Yun-BaiBai/skill-dispatcher">skill-dispatcher</a> and kept on your own computer. After installing or removing skills, tell your agent “rebuild the skills index” and this map updates.',
+    placeholder: "What do you want to do? e.g. slides, video, code review", searchLabel: "Search skills", try: "Try",
+    emptyHead: "No matching skills",
+    emptyBody: "Try other words, e.g. “slides” or “pptx” instead of “presentation”. If nothing fits, let the agent do it directly, or find a skill for it and install it.",
+    noData: "No skill data found. Tell your agent “rebuild the skills index” to regenerate this page.",
+    generated: "Generated ", usage: (n) => "; use counts from " + n + " local sessions",
+    all: "All", problems: "Not installed properly", dups: "Same-name skills", groups: (n) => String(n), hidden: "Hidden characters",
+    chips: ["slides", "video", "design", "code review", "PDF", "spreadsheet", "research"],
+    found: (n) => n + " found", total: (n) => n + " in all",
+    brokenHead: "Broken links", brokenBody: "The folders these links point to are gone, so these skills cannot be used.",
+    withoutHead: "Folders without a SKILL.md", withoutBody: "Possibly an incomplete install, or files that were deleted.",
+    fixHint: "To fix: reinstall these skills or remove the dead links, then tell your agent “rebuild the skills index” and this list clears.",
+    more: (n, rest) => "Show " + n + " more (" + rest + " left)",
+    noDesc: "No description; the agent reads the skill itself when needed",
+    flagHidden: "hidden chars", flagFav: "preferred", flagDup: "same name",
+    used: (n) => "used " + n + (n === 1 ? " time" : " times"), last: (d) => ", last " + d, usedShared: " (all same-name copies)", neverUsed: "never used",
+    sub: "sub-skill, read by path",
+    say: (name) => "Use the " + name + " skill to help me …", howTo: "How to use", tellAI: (say) => "Tell your agent: “" + say + "”",
+    copy: "Copy", copied: "Copied", where: "File", copiesHead: "Identical copies",
+    copiesBody: (n) => n + " identical " + (n === 1 ? "copy" : "copies") + " merged into this one", keywords: "Keywords", join: ", ",
+    scanned: "Scanned folders: ",
+  },
+};
+const T = STRINGS[LANG];
+document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+document.title = T.pageTitle;
+document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
+document.querySelectorAll("[data-th]").forEach((el) => { el.innerHTML = T[el.dataset.th]; });
+document.querySelectorAll("[data-tp]").forEach((el) => { el.placeholder = T[el.dataset.tp]; el.setAttribute("aria-label", T.searchLabel); });
+
 (function () {
   "use strict";
   const PAGE = 100;
@@ -240,7 +305,7 @@ const DATA = /*__SKILLS_DATA__*/null;
   const list = $("list"), q = $("q"), countEl = $("count"), more = $("more"), empty = $("empty"), notice = $("notice");
 
   if (!DATA || !DATA.skills) {
-    $("gen").textContent = "没有读到技能数据。请对 AI 说“重建技能索引”重新生成这个页面。";
+    $("gen").textContent = T.noData;
     return;
   }
   const skills = DATA.skills;
@@ -253,8 +318,8 @@ const DATA = /*__SKILLS_DATA__*/null;
   const repos = Array.from(byRepo.keys()).sort((a, b) => byRepo.get(b) - byRepo.get(a) || a.localeCompare(b));
   $("n-skills").textContent = skills.length;
   $("n-repos").textContent = repos.length;
-  $("gen").textContent = "生成于 " + String(DATA.generated_at || "").replace("T", " ").slice(0, 16);
-  if (DATA.usage) $("gen").textContent += "；使用次数来自本机 " + DATA.usage.sessions + " 段对话";
+  $("gen").textContent = T.generated + String(DATA.generated_at || "").replace("T", " ").slice(0, 16);
+  if (DATA.usage) $("gen").textContent += T.usage(DATA.usage.sessions);
 
   let repo = "", view = "all";
   // "owner__repo" folder names read badly; show the repo, keep the owner small.
@@ -273,7 +338,7 @@ const DATA = /*__SKILLS_DATA__*/null;
     return [li, b];
   }
   const sourceButtons = [];
-  const [allLi, allBtn] = opt("全部", skills.length, true);
+  const [allLi, allBtn] = opt(T.all, skills.length, true);
   $("sources").appendChild(allLi); sourceButtons.push([allBtn, ""]);
   for (const r of repos) {
     const [main, owner] = splitRepo(r);
@@ -289,10 +354,10 @@ const DATA = /*__SKILLS_DATA__*/null;
   }));
 
   const healthItems = [];
-  if (broken.length + without.length) healthItems.push(["problems", "没装好", broken.length + without.length]);
-  if (dupNames.size) healthItems.push(["dups", "同名技能", dupNames.size + " 组"]);
+  if (broken.length + without.length) healthItems.push(["problems", T.problems, broken.length + without.length]);
+  if (dupNames.size) healthItems.push(["dups", T.dups, T.groups(dupNames.size)]);
   const hiddenCount = skills.filter((s) => s.hidden_chars).length;
-  if (hiddenCount) healthItems.unshift(["hidden", "含隐藏字符", hiddenCount]);
+  if (hiddenCount) healthItems.unshift(["hidden", T.hidden, hiddenCount]);
   const healthButtons = [];
   for (const [key, label, n] of healthItems) {
     const [li, b] = opt(label, n, false, "warn");
@@ -306,7 +371,7 @@ const DATA = /*__SKILLS_DATA__*/null;
   $("health-group").hidden = !healthItems.length;
 
   // ---------- hints
-  for (const ex of ["PPT", "小红书", "视频", "设计", "代码审查", "PDF", "表格"]) {
+  for (const ex of T.chips) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip"; b.textContent = ex;
     b.addEventListener("click", () => { q.value = ex; update(); q.focus(); });
@@ -355,16 +420,16 @@ const DATA = /*__SKILLS_DATA__*/null;
     renderNotice();
     renderMore();
     const filtered = terms.length || repo || view !== "all";
-    countEl.textContent = view === "problems" ? "" : (filtered ? "找到 " + results.length + " 个" : "共 " + results.length + " 个");
+    countEl.textContent = view === "problems" ? "" : (filtered ? T.found(results.length) : T.total(results.length));
     empty.hidden = results.length > 0 || view === "problems";
   }
 
   function renderNotice() {
     if (view !== "problems") { notice.hidden = true; return; }
     let html = "";
-    if (broken.length) html += "<h3>断掉的链接</h3><p>指向的文件夹已经不存在，这些技能现在用不了。</p><ul>" + broken.map((b) => "<li><code>" + esc(b) + "</code></li>").join("") + "</ul>";
-    if (without.length) html += (broken.length ? "<br>" : "") + "<h3>没找到 SKILL.md 的文件夹</h3><p>可能没装完整，或者文件被删了。</p><ul>" + without.map((b) => "<li><code>" + esc(b) + "</code></li>").join("") + "</ul>";
-    html += "<p style='margin-top:12px'>怎么修：重新安装这些技能，或者删掉失效的链接；修好后对 AI 说“重建技能索引”，这里就会清空。</p>";
+    if (broken.length) html += "<h3>" + T.brokenHead + "</h3><p>" + T.brokenBody + "</p><ul>" + broken.map((b) => "<li><code>" + esc(b) + "</code></li>").join("") + "</ul>";
+    if (without.length) html += (broken.length ? "<br>" : "") + "<h3>" + T.withoutHead + "</h3><p>" + T.withoutBody + "</p><ul>" + without.map((b) => "<li><code>" + esc(b) + "</code></li>").join("") + "</ul>";
+    html += "<p style='margin-top:12px'>" + T.fixHint + "</p>";
     notice.innerHTML = html; notice.hidden = false;
   }
 
@@ -376,7 +441,7 @@ const DATA = /*__SKILLS_DATA__*/null;
     shown = end;
     const rest = results.length - shown;
     more.hidden = rest <= 0;
-    more.textContent = "再显示 " + Math.min(rest, PAGE) + " 个，还剩 " + rest + " 个";
+    more.textContent = T.more(Math.min(rest, PAGE), rest);
   }
 
   const caret = '<svg class="caret" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -387,13 +452,13 @@ const DATA = /*__SKILLS_DATA__*/null;
     const [rmain, rowner] = splitRepo(s.repo);
     const src = (rowner ? rowner + " / " : "") + (sub ? rmain + "/" + sub : rmain);
     const tags = (s.keywords || []).slice(0, 6);
-    const desc = s.description_source === "none" ? "<em>作者没写说明，AI 用到时会读正文</em>" : hl(s.description || "");
+    const desc = s.description_source === "none" ? "<em>" + T.noDesc + "</em>" : hl(s.description || "");
     li.innerHTML =
       '<button type="button" aria-expanded="false">' +
-        '<span><span class="name">' + hl(s.name) + "</span>" + (s.hidden_chars ? '<span class="flag">隐藏字符</span>' : "") + (s.favorite ? '<span class="flag fav">首选</span>' : "") + (dupNames.has(s.name) ? '<span class="flag">同名</span>' : "") +
+        '<span><span class="name">' + hl(s.name) + "</span>" + (s.hidden_chars ? '<span class="flag">' + T.flagHidden + "</span>" : "") + (s.favorite ? '<span class="flag fav">' + T.flagFav + "</span>" : "") + (dupNames.has(s.name) ? '<span class="flag">' + T.flagDup + "</span>" : "") +
         '<span class="src" title="' + esc(s.repo + (sub ? "/" + sub : "")) + '">' + slashes(src) + "</span>" +
-        (DATA.usage ? '<span class="used">' + (s.used ? "用过 " + s.used + " 次" + (s.last_used ? "，最近 " + esc(s.last_used.slice(5)) : "") + (dupNames.has(s.name) ? "（同名技能合计）" : "") : "没用过") + "</span>" : "") +
-        (s.is_sub_skill ? '<span class="used">子技能，按路径读</span>' : "") + "</span>" +
+        (DATA.usage ? '<span class="used">' + (s.used ? T.used(s.used) + (s.last_used ? T.last(esc(s.last_used.slice(5))) : "") + (dupNames.has(s.name) ? T.usedShared : "") : T.neverUsed) + "</span>" : "") +
+        (s.is_sub_skill ? '<span class="used">' + T.sub + "</span>" : "") + "</span>" +
         '<span class="body"><span class="desc">' + desc + "</span>" +
           (tags.length ? '<span class="tags">' + tags.map((t) => '<span class="tag">' + hl(t) + "</span>").join("") + "</span>" : "") +
         "</span>" + caret +
@@ -410,19 +475,19 @@ const DATA = /*__SKILLS_DATA__*/null;
   function detail(s) {
     const d = document.createElement("div");
     d.className = "detail";
-    const say = "用 " + s.name + " 技能帮我……";
+    const say = T.say(s.name);
     let html = "<dl>" +
-      "<dt>怎么用</dt><dd>对 AI 说：“" + esc(say) + "”<button class='copy' type='button' data-copy='" + esc(say) + "'>复制</button></dd>" +
-      "<dt>文件位置</dt><dd><span class='path'>" + slashes(s.path) + "</span><button class='copy' type='button' data-copy='" + esc(s.path) + "'>复制</button></dd>";
-    if (s.copies) html += "<dt>相同拷贝</dt><dd>另有 " + s.copies + " 份内容完全相同的拷贝，已合并</dd>";
-    if ((s.keywords || []).length > 6) html += "<dt>关键词</dt><dd>" + s.keywords.map(esc).join("、") + "</dd>";
+      "<dt>" + T.howTo + "</dt><dd>" + esc(T.tellAI(say)) + "<button class='copy' type='button' data-copy='" + esc(say) + "'>" + T.copy + "</button></dd>" +
+      "<dt>" + T.where + "</dt><dd><span class='path'>" + slashes(s.path) + "</span><button class='copy' type='button' data-copy='" + esc(s.path) + "'>" + T.copy + "</button></dd>";
+    if (s.copies) html += "<dt>" + T.copiesHead + "</dt><dd>" + T.copiesBody(s.copies) + "</dd>";
+    if ((s.keywords || []).length > 6) html += "<dt>" + T.keywords + "</dt><dd>" + s.keywords.map(esc).join(T.join) + "</dd>";
     d.innerHTML = html + "</dl>";
     d.addEventListener("click", (ev) => {
       const b = ev.target.closest(".copy");
       if (!b) return;
       copyText(b.getAttribute("data-copy")).then(() => {
-        b.textContent = "已复制"; b.classList.add("done");
-        setTimeout(() => { b.textContent = "复制"; b.classList.remove("done"); }, 1400);
+        b.textContent = T.copied; b.classList.add("done");
+        setTimeout(() => { b.textContent = T.copy; b.classList.remove("done"); }, 1400);
       });
     });
     return d;
@@ -465,7 +530,7 @@ const DATA = /*__SKILLS_DATA__*/null;
   let hash = location.hash.slice(1);
   try { hash = decodeURIComponent(hash); } catch (e) { /* keep the raw hash */ }
   if (hash) q.value = hash;
-  $("foot").textContent = "扫描目录：" + (DATA.roots || []).join("、");
+  $("foot").textContent = T.scanned + (DATA.roots || []).join(T.join);
   update();
 })();
 </script>

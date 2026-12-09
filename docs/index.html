@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="alternate" hreflang="en" href="https://yun-baibai.github.io/skill-dispatcher/en/">
 <title>Skill Dispatcher 技能分发员：让 AI 用上你装过的技能</title>
 <meta name="description" content="技能装了一大堆，AI 却想不起用？Skill Dispatcher 给所有已装技能建一张索引，每个任务先查索引、挑出对口的技能、说清分工，再动手。支持 Claude Code、Codex、Gemini CLI、Cursor。">
 <style>
@@ -57,6 +58,9 @@ code, pre, kbd { font-family: var(--mono); }
 .bar nav { display: flex; gap: 28px; font-size: 15px; }
 .bar nav a { text-decoration: none; color: var(--muted); }
 .bar nav a:hover { color: var(--indigo); text-decoration: underline; }
+.bar .right { display: flex; align-items: center; gap: 28px; }
+.bar .lang { font-size: 14px; text-decoration: none; color: var(--indigo); border: 1px solid var(--indigo-line); border-radius: 999px; padding: 5px 13px; background: #fff; }
+.bar .lang:hover { border-color: var(--indigo); }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; padding: 24px 0 72px; }
 .hero h1 { font-size: clamp(40px, 5.4vw, 76px); line-height: 1.08; letter-spacing: -0.035em; color: var(--indigo); }
 .hero h1 .line { display: block; white-space: nowrap; }
@@ -211,12 +215,15 @@ footer.site p { color: var(--muted); }
         <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#2c3c86"/><path d="M8 10h8M8 15h14M8 20h6" stroke="#f4f5fb" stroke-width="2.2" stroke-linecap="round"/><circle cx="21" cy="10" r="2.4" fill="#e3b65a"/></svg>
         Skill Dispatcher
       </a>
+      <div class="right">
       <nav aria-label="页面导航">
         <a href="#how">怎么工作</a>
         <a href="#map">技能地图</a>
         <a href="#install">安装</a>
         <a href="https://github.com/Yun-BaiBai/skill-dispatcher">GitHub</a>
       </nav>
+      <a class="lang" href="en/" hreflang="en" lang="en">English</a>
+      </div>
     </div>
 
     <div class="hero-grid">
@@ -304,9 +311,9 @@ footer.site p { color: var(--muted); }
       <p>一个本地网页，双击就能打开。按想做的事搜索，看每个技能管什么、装在哪，哪些没装好。下面就是那 1613 个技能的地图，可以直接搜。</p>
     </div>
     <div class="frame">
-      <iframe src="demo.html" title="技能地图示例" loading="lazy"></iframe>
+      <iframe src="demo.html?lang=zh" title="技能地图示例" loading="lazy"></iframe>
     </div>
-    <p class="open"><a href="demo.html" target="_blank" rel="noopener">在新窗口打开示例</a></p>
+    <p class="open"><a href="demo.html?lang=zh" target="_blank" rel="noopener">在新窗口打开示例</a></p>
   </div>
 </section>
 

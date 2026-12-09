@@ -6,7 +6,7 @@
 
 给所有已装技能建一张索引。每个任务，AI 先查索引、挑出对口的技能、说清打算怎么用，再动手。
 
-[介绍页和在线演示](https://yun-baibai.github.io/skill-dispatcher/) · [技能地图示例](https://yun-baibai.github.io/skill-dispatcher/demo.html) · [实战案例](docs/case-study.md) · [English](README.en.md)
+[介绍页和在线演示](https://yun-baibai.github.io/skill-dispatcher/) · [技能地图示例](https://yun-baibai.github.io/skill-dispatcher/demo.html?lang=zh) · [实战案例](docs/case-study.md) · [English](README.en.md)
 
 [![test](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml/badge.svg)](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml)
 ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-2c3c86)
@@ -198,6 +198,7 @@ skill-dispatcher/
 
 ## 更新记录
 
+- **v0.5.2（2026-12-10）**：介绍页和技能地图有了英文版
 - **v0.5.1（2026-12-09）**：白盒检查后的修复
   - 技能说明里藏着看不见的字符（Unicode Tags、零宽、方向控制符）时，AI 会读到人看不见的指令。现在建索引时把这些字符去掉，并在索引、技能地图、`--find`、`--peek` 里标 ⚠含隐藏字符，SKILL.md 要求直接放下并告诉用户。
   - `--search-online` 只接受格式正常的仓库名和技能名，夹带 `;`、空格、`$()` 的结果不会拼进安装命令。

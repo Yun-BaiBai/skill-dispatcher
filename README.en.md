@@ -6,7 +6,7 @@
 
 It indexes every skill you have installed. Before each task, the AI checks the index, picks the skills that fit, says how it will use them, and then starts.
 
-[Website and live demo](https://yun-baibai.github.io/skill-dispatcher/) · [Skills map demo](https://yun-baibai.github.io/skill-dispatcher/demo.html) · [Case study (Chinese)](docs/case-study.md) · [中文](README.md)
+[Website and live demo](https://yun-baibai.github.io/skill-dispatcher/en/) · [Skills map demo](https://yun-baibai.github.io/skill-dispatcher/demo.html?lang=en) · [Case study (Chinese)](docs/case-study.md) · [中文](README.md)
 
 [![test](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml/badge.svg)](https://github.com/Yun-BaiBai/skill-dispatcher/actions/workflows/test.yml)
 ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-2c3c86)
