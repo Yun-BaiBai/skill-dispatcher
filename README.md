@@ -99,7 +99,7 @@ git clone https://github.com/Yun-BaiBai/skill-dispatcher "$env:USERPROFILE\.clau
 
 几秒钟后，AI 会告诉你一共装了多少技能、哪些没装好，并生成技能库。打开分发员的文件夹，双击 `SKILLS-LIBRARY.html` 就能看到：
 
-<img src="docs/images/skills-map.png" alt="技能库：按想做的事搜索自己装的技能" width="900">
+<img src="docs/images/skill-library.png" alt="技能库：按想做的事搜索自己装的技能" width="900">
 
 以后正常干活就行。装了新技能或删了旧的，再说一次"重建技能索引"。
 
@@ -219,6 +219,7 @@ skill-dispatcher/
 
 ## 更新记录
 
+- **v0.7.1（2026-12-10）**：点缀色从琥珀换成橙色（#ff9a32），介绍页和技能库一起换；README 截图重拍，英文 README 用英文界面的截图
 - **v0.7.0（2026-12-10）**：全球化。SKILL.md 和参考文档改用英文写，AI 用用户的语言回话、记笔记；脚本输出和索引跟随系统语言（中文或英文，`--lang` 可指定）；搜索规则加一条"总用英文关键词再搜一遍"；笔记里 `- Preferred` 和 `- 首选` 都认
 - **v0.6.0（2026-12-10）**：技能地图改名技能库（`SKILLS-LIBRARY.html`，旧的 `SKILLS-MAP.html` 重建时自动删掉）；技能库加"常用""从没用过"两个入口
 - **v0.5.3（2026-12-10）**：安装改成一段提示词，复制给 AI 就能装，不再按工具一个个写命令；说清介绍页（在网上）和技能库（在你电脑上）的区别；示例换成通用的任务

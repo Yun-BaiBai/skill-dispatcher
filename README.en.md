@@ -13,7 +13,7 @@ It indexes every skill you have installed. Before each task, the AI checks the i
 ![zero dependencies](https://img.shields.io/badge/dependencies-zero-2c3c86)
 [![MIT](https://img.shields.io/badge/license-MIT-e3b65a)](LICENSE)
 
-<img src="docs/images/landing-hero.png" alt="Hero demo: picking the right skill out of a wall of installed skills" width="900">
+<img src="docs/images/landing-hero-en.png" alt="Hero demo: picking the right skill out of a wall of installed skills" width="900">
 
 </div>
 
@@ -90,7 +90,7 @@ No skill can force itself to run. Without this line, the agent only remembers th
 
 Say **"rebuild the skills index"**. Within seconds the agent tells you how many skills you have and which look broken, and writes the skill library:
 
-<img src="docs/images/skills-map.png" alt="Skill library: search your installed skills by what you want to do" width="900">
+<img src="docs/images/skill-library-en.png" alt="Skill library: search your installed skills by what you want to do" width="900">
 
 ## Case study
 
